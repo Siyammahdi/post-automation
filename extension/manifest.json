@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Techwitpro Design Publisher Helper",
+  "version": "0.1.0",
+  "description": "Auto-fills Dribbble and Pinterest upload forms from approved Techwitpro drafts. Never auto-publishes.",
+  "permissions": ["storage", "tabs", "scripting", "debugger"],
+  "host_permissions": [
+    "https://dribbble.com/*",
+    "https://pinterest.com/*",
+    "https://www.pinterest.com/*",
+    "http://localhost:3000/*",
+    "https://publisher.techwitpro.com/*"
+  ],
+  "background": {
+    "service_worker": "dist/background.js"
+  },
+  "action": {
+    "default_title": "Techwitpro Publisher",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:3000/*",
+        "https://publisher.techwitpro.com/*"
+      ],
+      "js": ["dist/shared.js", "dist/dashboard.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://dribbble.com/uploads/new*",
+        "https://dribbble.com/uploads/*"
+      ],
+      "js": ["dist/shared.js", "dist/dribbble.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.pinterest.com/pin-creation-tool*",
+        "https://www.pinterest.com/pin-builder*",
+        "https://pinterest.com/pin-creation-tool*",
+        "https://pinterest.com/pin-builder*"
+      ],
+      "js": ["dist/shared.js", "dist/pinterest.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

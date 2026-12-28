@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Techwitpro Design Publisher</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="logo">T</div>
+      <div>
+        <h1>Techwitpro Publisher</h1>
+        <p class="subtitle">Auto-fill helper (no auto-publish)</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <span class="label">Dashboard</span>
+        <span id="connection-badge" class="badge badge-muted">Checking…</span>
+      </div>
+      <p id="connection-detail" class="detail">
+        Open your Techwitpro dashboard to connect.
+      </p>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <span class="label">Last draft received</span>
+        <span id="pending-badge" class="badge badge-muted">Idle</span>
+      </div>
+      <div id="last-draft" class="draft-box">No drafts sent yet.</div>
+    </section>
+
+    <script src="dist/shared.js"></script>
+    <script src="dist/popup.js"></script>
+  </body>
+</html>

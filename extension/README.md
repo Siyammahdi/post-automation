@@ -33,17 +33,23 @@ Compiled classic JS files are emitted to `extension/dist/`.
 ## Install Steps for the Designer (no terminal)
 
 The install dialog in the dashboard walks the designer through it.
-One fixed path, no choices: the extension always lives in
-`Downloads/techwitpro-extension`.
+One folder, no choices. Chrome refuses to pick Downloads itself
+("contains system files"), so she creates a new folder inside
+Downloads and selects it; that folder is exactly the folder she
+later loads.
 Primary flow (Chrome/Edge desktop): the dashboard uses the File System
-Access API to write the extension folder directly, no zip or extract:
+Access API to write the extension files directly into that folder,
+no zip or extract:
 
-1. Click **Folder ready koro**, select the **Downloads** folder in
-   the picker, click **Select Folder**, then **Allow**. Only Downloads
-   is accepted; any other folder is rejected and nothing is written.
-   The dashboard creates `Downloads/techwitpro-extension/` with all
-   extension files (re-running overwrites, so this is also how
-   updates work).
+1. Click **Folder ready koro** (the name `techwitpro-extension` is
+   copied to the clipboard). In the picker, which opens in Downloads,
+   click **New folder**, press **Ctrl+V**, **Enter**, select the new
+   `techwitpro-extension` folder, click **Select Folder**, then
+   **Allow**. The dashboard writes all extension files directly into
+   it. An empty folder of any name is accepted (the dialog remembers
+   the actual name for the Load unpacked step); a non-empty unrelated
+   folder is rejected and nothing is written. Re-running with the
+   same folder overwrites it, so this is also how updates work.
 2. Chrome **⋮ menu → Extensions → Manage extensions**.
 3. Toggle **Developer mode** ON (top-right corner).
 4. Click **Load unpacked** and select `Downloads/techwitpro-extension`.

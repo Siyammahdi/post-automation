@@ -1,17 +1,20 @@
 // Direct-folder extension install via the File System Access API.
 //
-// One fixed path, no variants: the designer selects the Downloads
-// folder, the dashboard creates Downloads/techwitpro-extension and
-// writes the extension files there. Any other picked folder is
-// rejected and nothing is written. Re-running overwrites the same
-// folder, which is also how updates work. No zip, no extract.
+// Chrome refuses to pick Downloads/Desktop/Documents themselves
+// ("contains system files") — only folders inside them can be picked.
+// So the designer creates a NEW folder inside Downloads (named
+// techwitpro-extension, copied to her clipboard), selects it, and the
+// dashboard writes the extension files directly into that folder.
+// The folder she creates is exactly the folder she later loads with
+// Load unpacked: no parent/inner distinction ever. Re-running with
+// the same folder overwrites it, which is also how updates work.
+// No zip, no extract.
 //
 // The structural handle types below mirror the File System Access API
 // (Chrome/Edge desktop) without depending on DOM lib declarations
 // that may not include them yet.
 
 export const EXTENSION_FOLDER_NAME = "techwitpro-extension";
-export const DOWNLOADS_FOLDER_NAME = "Downloads";
 
 export interface ExtensionFile {
   /** Path relative to the extension folder root, e.g. "dist/popup.js". */
@@ -31,6 +34,7 @@ interface FileHandleLike {
 
 export interface DirectoryHandleLike {
   name: string;
+  values(): AsyncIterable<{ kind: string; name: string }>;
   getDirectoryHandle(
     name: string,
     options?: { create?: boolean },
@@ -49,11 +53,14 @@ type ShowDirectoryPicker = (options?: {
   startIn?: string;
 }) => Promise<DirectoryHandleLike>;
 
-/** Thrown when the picked folder is not Downloads. Nothing is written. */
-export class WrongFolderError extends Error {
+/**
+ * Thrown when the picked folder already has unrelated files in it
+ * (not empty, and no manifest of ours). Nothing is written.
+ */
+export class NotEmptyFolderError extends Error {
   constructor(pickedName: string) {
-    super(`Picked folder is not Downloads: ${pickedName}`);
-    this.name = "WrongFolderError";
+    super(`Picked folder is not empty: ${pickedName}`);
+    this.name = "NotEmptyFolderError";
   }
 }
 
@@ -69,10 +76,11 @@ export function supportsDirectFolderInstall(): boolean {
 /**
  * Opens the native folder picker (starting in Downloads) and makes sure
  * write permission is granted. Must be called from a user gesture.
- * Only the Downloads folder is accepted; anything else throws
- * WrongFolderError before any file is touched. Throws the picker's own
- * error: AbortError when cancelled, NotAllowedError when permission is
- * refused.
+ * The designer creates a new folder inside Downloads and selects it;
+ * Chrome itself refuses Downloads/Desktop/Documents with AbortError
+ * ("contains system files"), which the dialog turns into a teaching
+ * message. Throws AbortError when cancelled/refused, NotAllowedError
+ * when permission is refused.
  */
 export async function pickInstallFolder(): Promise<DirectoryHandleLike> {
   const picker = (
@@ -83,9 +91,6 @@ export async function pickInstallFolder(): Promise<DirectoryHandleLike> {
     mode: "readwrite",
     startIn: "downloads",
   });
-  if (handle.name.toLowerCase() !== DOWNLOADS_FOLDER_NAME.toLowerCase()) {
-    throw new WrongFolderError(handle.name);
-  }
   if (handle.requestPermission) {
     const state = await handle.requestPermission({ mode: "readwrite" });
     if (state !== "granted") {
@@ -124,24 +129,24 @@ export function validateManifest(text: string): { name: string; version: string 
 }
 
 /**
- * Writes every extension file into Downloads/techwitpro-extension,
- * creating subfolders (e.g. dist/) and overwriting existing files.
- * Rejects any picked folder that is not Downloads, writing nothing.
- * Validates the manifest before writing anything, then verifies the
- * written manifest at the folder root before returning.
+ * Writes every extension file directly into the picked folder (the new
+ * folder the designer created inside Downloads), creating subfolders
+ * (e.g. dist/) and overwriting existing files. The picked folder is
+ * accepted only when it is empty (any name, even a typo) or already
+ * contains our manifest (update/retry). A non-empty unrelated folder
+ * throws NotEmptyFolderError and nothing is written, so files are
+ * never scattered into someone else's folder. Validates the manifest
+ * before writing anything, then verifies the written manifest at the
+ * folder root before returning the folder's actual name.
  */
 export async function writeExtensionFolder(
   picked: DirectoryHandleLike,
   files: ExtensionFile[],
-): Promise<{ written: number }> {
-  if (picked.name.toLowerCase() !== DOWNLOADS_FOLDER_NAME.toLowerCase()) {
-    throw new WrongFolderError(picked.name);
-  }
-
+): Promise<{ written: number; folderName: string }> {
   // Integrity first: never write a bad manifest, never mind succeed.
   const manifestFile = files.find((f) => f.path === "manifest.json");
   if (!manifestFile) throw new Error("manifest.json missing from file list");
-  validateManifest(await manifestFile.data.text());
+  const ourManifest = validateManifest(await manifestFile.data.text());
   for (const file of files) {
     if (file.data.size === 0) throw new Error(`${file.path} is empty`);
     if (file.path.split("/").some((part) => part === ".." || part === "")) {
@@ -149,9 +154,26 @@ export async function writeExtensionFolder(
     }
   }
 
-  const target = await picked.getDirectoryHandle(EXTENSION_FOLDER_NAME, {
-    create: true,
-  });
+  // Accept only an empty folder or our own previous install.
+  const iterator = picked.values()[Symbol.asyncIterator]();
+  const firstEntry = await iterator.next();
+  const entryCount = firstEntry.done ? 0 : 1;
+  await iterator.return?.();
+  if (entryCount > 0) {
+    let isOurs = false;
+    try {
+      const existing = await picked.getFileHandle("manifest.json");
+      const existingManifest = validateManifest(
+        await (await existing.getFile()).text(),
+      );
+      isOurs = existingManifest.name === ourManifest.name;
+    } catch {
+      isOurs = false;
+    }
+    if (!isOurs) throw new NotEmptyFolderError(picked.name);
+  }
+
+  const target = picked;
 
   for (const file of files) {
     const parts = file.path.split("/").filter(Boolean);
@@ -168,13 +190,13 @@ export async function writeExtensionFolder(
   }
 
   // Verify the one file Load unpacked cannot do without, at the root of
-  // Downloads/techwitpro-extension.
+  // the picked folder itself.
   const manifestHandle = await target.getFileHandle("manifest.json");
   const manifest = await manifestHandle.getFile();
   if (manifest.size === 0) throw new Error("manifest.json verification failed");
   validateManifest(await manifest.text());
 
-  return { written: files.length };
+  return { written: files.length, folderName: picked.name };
 }
 
 /**

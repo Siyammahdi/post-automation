@@ -258,28 +258,29 @@ export default function UploadPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Upload Design Assets
+    <div className="mx-auto max-w-4xl space-y-8">
+      {/* Studio Heading */}
+      <div className="space-y-2 text-center">
+        <h1 className="text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl">
+          What have you been working on?
         </h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Drop any number of images or videos, drag to reorder them, and choose
-          a cover image. Gemini Flash-Lite analyzes the cover image to generate
-          the title, description paragraphs, and tags while fixed template blocks
-          are added automatically.
+        <p className="mx-auto max-w-xl text-sm leading-relaxed text-muted sm:text-[15px]">
+          Drop your shots and videos below. Gemini analyzes your cover image to
+          generate Dribbble &amp; Pinterest copy while fixed studio blocks slot
+          in automatically.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Main Dropzone Canvas */}
         <div
           onDragOver={handleZoneDragOver}
           onDragLeave={handleZoneDragLeave}
           onDrop={handleZoneDrop}
-          className={`rounded-2xl border-2 border-dashed p-6 transition ${
+          className={`rounded-[2rem] border-2 border-dashed bg-surface p-6 transition-all duration-200 ${
             isDraggingOverZone
-              ? "border-zinc-900 bg-zinc-100/80 dark:border-zinc-200 dark:bg-zinc-900"
-              : "border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900/60"
+              ? "border-[#ea4c89] bg-accent-soft/60 shadow-[0_0_0_4px_rgb(234_76_137/0.12)]"
+              : "border-border-strong hover:border-foreground/40"
           }`}
         >
           <input
@@ -295,14 +296,20 @@ export default function UploadPage() {
 
           <label
             htmlFor="design-files"
-            className={`flex cursor-pointer flex-col items-center justify-center gap-3 text-center ${
-              items.length > 0 ? "py-4" : "py-12"
+            className={`flex cursor-pointer flex-col items-center justify-center gap-4 text-center ${
+              items.length > 0 ? "py-6" : "py-16 sm:py-20"
             }`}
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+            <div
+              className={`flex h-16 w-16 items-center justify-center rounded-2xl transition-colors ${
+                isDraggingOverZone
+                  ? "bg-[#ea4c89] text-white"
+                  : "bg-accent-soft text-accent-strong"
+              }`}
+            >
               <svg
                 aria-hidden="true"
-                className="h-5 w-5"
+                className="h-7 w-7"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={1.75}
@@ -311,54 +318,69 @@ export default function UploadPage() {
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+                  d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"
                 />
               </svg>
             </div>
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                Drag and drop images or videos here, or{" "}
-                <span className="underline underline-offset-4">browse</span>
+
+            <div className="space-y-1.5">
+              <p className="text-base font-semibold text-foreground">
+                Drag and drop images or videos, or{" "}
+                <span className="text-accent-strong underline decoration-[#ea4c89]/50 underline-offset-4">
+                  Browse
+                </span>
               </p>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                PNG, JPG, WEBP, GIF (up to 10 MB) · MP4, WEBM, MOV (up to 50 MB)
+              <p className="text-xs text-muted">
+                No caption inputs needed — pick your cover and let Gemini write
+                the first draft.
               </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <span className="rounded-full border border-border bg-surface-subtle px-3 py-1 text-[11px] font-medium text-muted">
+                PNG · JPG · WEBP · GIF (max 10 MB)
+              </span>
+              <span className="rounded-full border border-border bg-surface-subtle px-3 py-1 text-[11px] font-medium text-muted">
+                MP4 · WEBM · MOV (max 50 MB)
+              </span>
             </div>
           </label>
         </div>
 
+        {/* Ordered 4:3 Asset Gallery */}
         {items.length > 0 && (
-          <div className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                Ordered assets ({items.length})
-              </p>
+          <section className="space-y-4 rounded-3xl border border-border bg-surface p-5 shadow-[0_8px_28px_rgb(13_12_34/0.04)] sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-foreground">
+                  Ordered Assets ({items.length})
+                </h2>
+                <p className="text-xs text-muted">
+                  Drag cards to reorder. Slot #1 lands after the intro promo
+                  video; remaining assets follow your description.
+                </p>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => inputRef.current?.click()}
                   disabled={isSubmitting}
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  className="inline-flex h-8 items-center rounded-full border border-border bg-surface px-3.5 text-xs font-semibold text-foreground transition hover:border-border-strong hover:bg-surface-subtle disabled:opacity-50"
                 >
-                  Add more
+                  + Add more
                 </button>
                 <button
                   type="button"
                   onClick={handleClearAll}
                   disabled={isSubmitting}
-                  className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  className="inline-flex h-8 items-center rounded-full border border-border bg-surface px-3.5 text-xs font-medium text-muted transition hover:border-border-strong hover:text-foreground disabled:opacity-50"
                 >
                   Clear all
                 </button>
               </div>
             </div>
 
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Drag rows to reorder. Slot 1 appears right after the intro promo
-              video; remaining assets appear after the project description.
-            </p>
-
-            <ul className="space-y-2.5">
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item, index) => {
                 const isCover = item.id === coverId && item.kind === "image";
                 const isDragTarget = dragOverItemId === item.id;
@@ -392,27 +414,22 @@ export default function UploadPage() {
                       setDraggedItemId(null);
                       setDragOverItemId(null);
                     }}
-                    className={`flex flex-wrap items-center gap-3 rounded-xl border p-2.5 transition ${
+                    className={`flex flex-col overflow-hidden rounded-2xl border bg-surface transition ${
                       isDragTarget
-                        ? "border-zinc-900 bg-zinc-100 dark:border-zinc-200 dark:bg-zinc-800"
-                        : "border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-950/60"
-                    } ${draggedItemId === item.id ? "opacity-50" : ""}`}
+                        ? "border-[#ea4c89] ring-2 ring-[#ea4c89]/25"
+                        : isCover
+                          ? "border-foreground shadow-[0_6px_18px_rgb(13_12_34/0.08)]"
+                          : "border-border hover:border-border-strong"
+                    } ${draggedItemId === item.id ? "opacity-45" : ""}`}
                   >
-                    <span
-                      title="Drag to reorder"
-                      aria-hidden="true"
-                      className="cursor-grab px-1 text-zinc-400 active:cursor-grabbing dark:text-zinc-500"
-                    >
-                      &#8942;&#8942;
-                    </span>
-
-                    <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-200 dark:border-zinc-700 dark:bg-zinc-900">
+                    {/* 4:3 Media Preview */}
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-subtle">
                       {item.kind === "image" ? (
                         <Image
                           src={item.previewUrl}
                           alt={item.file.name}
-                          width={160}
-                          height={112}
+                          width={640}
+                          height={480}
                           unoptimized
                           className="h-full w-full object-cover"
                         />
@@ -423,118 +440,143 @@ export default function UploadPage() {
                           className="h-full w-full object-cover"
                         />
                       )}
-                      <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 font-mono text-[10px] text-white">
-                        #{index + 1}
-                      </span>
-                    </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                          {item.file.name}
-                        </p>
-                        <span className="rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-medium uppercase text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                        <span className="cursor-grab rounded-full bg-[#0d0c22]/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-sm active:cursor-grabbing">
+                          #{index + 1}
+                        </span>
+                        <span className="rounded-full bg-[#0d0c22]/70 px-2 py-0.5 text-[10px] font-semibold uppercase text-white backdrop-blur-sm">
                           {item.kind}
                         </span>
-                        {isCover && (
-                          <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-300">
-                            Cover
-                          </span>
-                        )}
                       </div>
-                      <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
-                        {(item.file.size / (1024 * 1024)).toFixed(2)} MB
-                      </p>
+
+                      {isCover && (
+                        <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#ea4c89] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+                          <span aria-hidden="true">&#9733;</span> Cover
+                        </span>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1.5">
-                      {item.kind === "image" && !isCover && (
-                        <button
-                          type="button"
-                          onClick={() => setCoverId(item.id)}
-                          disabled={isSubmitting}
-                          className="rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                        >
-                          Set cover
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => moveItem(index, -1)}
-                        disabled={isSubmitting || index === 0}
-                        aria-label="Move up"
-                        className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600 hover:bg-zinc-50 disabled:opacity-30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                      >
-                        &uarr;
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => moveItem(index, 1)}
-                        disabled={isSubmitting || index === items.length - 1}
-                        aria-label="Move down"
-                        className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-xs text-zinc-600 hover:bg-zinc-50 disabled:opacity-30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                      >
-                        &darr;
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItem(item.id)}
-                        disabled={isSubmitting}
-                        aria-label={`Remove ${item.file.name}`}
-                        className="rounded-lg border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-                      >
-                        Remove
-                      </button>
+                    {/* Card Details & Actions */}
+                    <div className="flex flex-1 flex-col gap-2.5 p-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-foreground">
+                          {item.file.name}
+                        </p>
+                        <p className="font-mono text-[11px] text-muted">
+                          {(item.file.size / (1024 * 1024)).toFixed(2)} MB
+                        </p>
+                      </div>
+
+                      <div className="mt-auto flex items-center justify-between gap-1.5 pt-1">
+                        {item.kind === "image" && !isCover ? (
+                          <button
+                            type="button"
+                            onClick={() => setCoverId(item.id)}
+                            disabled={isSubmitting}
+                            className="rounded-full border border-border bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-foreground transition hover:border-foreground/40 disabled:opacity-50"
+                          >
+                            Set cover
+                          </button>
+                        ) : (
+                          <span className="text-[11px] font-medium text-muted">
+                            {isCover ? "AI analysis cover" : "Video slot"}
+                          </span>
+                        )}
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => moveItem(index, -1)}
+                            disabled={isSubmitting || index === 0}
+                            aria-label="Move earlier"
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface text-xs text-muted transition hover:text-foreground disabled:opacity-30"
+                          >
+                            &larr;
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveItem(index, 1)}
+                            disabled={isSubmitting || index === items.length - 1}
+                            aria-label="Move later"
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface text-xs text-muted transition hover:text-foreground disabled:opacity-30"
+                          >
+                            &rarr;
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItem(item.id)}
+                            disabled={isSubmitting}
+                            aria-label={`Remove ${item.file.name}`}
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#f8c4d1] bg-[#fff1f4] text-xs font-bold text-[#a51c48] transition hover:opacity-85 disabled:opacity-40"
+                          >
+                            &times;
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </li>
                 );
               })}
             </ul>
-          </div>
+          </section>
         )}
 
+        {/* Feedback Banners */}
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+            className="flex items-start gap-2.5 rounded-2xl border border-[#f8c4d1] bg-[#fff1f4] px-4 py-3.5 text-sm text-[#a51c48]"
           >
-            {error}
+            <span aria-hidden="true" className="font-bold">
+              !
+            </span>
+            <span>{error}</span>
           </div>
         )}
 
         {createdPostId && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#a7e8ca] bg-[#edfbf3] px-5 py-4 text-sm text-[#0f6841]"
           >
             <div>
-              <p className="font-medium">Draft created successfully.</p>
+              <p className="font-semibold">Shot draft created successfully.</p>
               <p className="font-mono text-xs opacity-80">
-                Post ID: {createdPostId}
+                ID: {createdPostId}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <Link
                 href={`/posts/${createdPostId}`}
-                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                className="inline-flex h-9 items-center rounded-full border border-current/25 bg-surface px-4 text-xs font-semibold text-foreground transition hover:opacity-90"
               >
                 Open Draft
               </Link>
               <Link
                 href="/queue"
-                className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-xs font-semibold text-surface transition hover:opacity-90"
               >
-                View Queue
+                View Gallery
               </Link>
             </div>
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3">
+        {/* Action Footer */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <p className="text-xs text-muted">
+            {items.length === 0
+              ? "Add at least one image to generate a draft."
+              : !hasImage
+                ? "Add at least one image (videos alone cannot be analyzed)."
+                : `Ready: ${items.length} asset${items.length === 1 ? "" : "s"} selected.`}
+          </p>
+
           <button
             type="submit"
             disabled={items.length === 0 || isSubmitting}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-foreground px-7 text-sm font-semibold text-surface transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {isSubmitting ? (
               <>
@@ -545,7 +587,7 @@ export default function UploadPage() {
                 Uploading &amp; Generating…
               </>
             ) : (
-              `Upload ${items.length > 0 ? `${items.length} Asset${items.length === 1 ? "" : "s"}` : "Assets"} & Generate Draft`
+              `Generate Draft${items.length > 0 ? ` (${items.length})` : ""}`
             )}
           </button>
         </div>

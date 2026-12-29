@@ -4,10 +4,10 @@
 
 body {
   margin: 0;
-  width: 300px;
-  padding: 14px;
-  background: #f8f9fb;
-  color: #18181b;
+  width: 316px;
+  padding: 16px;
+  background: #f8f7f4;
+  color: #0d0c22;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 13px;
 }
@@ -15,41 +15,58 @@ body {
 .header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 11px;
+  margin-bottom: 14px;
 }
 
 .logo {
+  position: relative;
   display: flex;
-  height: 28px;
-  width: 28px;
+  height: 34px;
+  width: 34px;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
-  background: #18181b;
+  border-radius: 999px;
+  background: #0d0c22;
   color: #ffffff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
+}
+
+.logo::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  height: 11px;
+  width: 11px;
+  border-radius: 999px;
+  background: #ea4c89;
+  border: 2px solid #f8f7f4;
 }
 
 h1 {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0d0c22;
 }
 
 .subtitle {
   margin: 1px 0 0;
   font-size: 11px;
-  color: #71717a;
+  color: #565564;
 }
 
 .card {
-  border: 1px solid #e4e4e7;
-  border-radius: 12px;
+  border: 1px solid #e7e7e9;
+  border-radius: 16px;
   background: #ffffff;
-  padding: 10px 12px;
+  padding: 12px 14px;
   margin-bottom: 10px;
+  box-shadow: 0 4px 16px rgb(13 12 34 / 0.04);
 }
 
 .card:last-child {
@@ -64,56 +81,60 @@ h1 {
 }
 
 .label {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: #71717a;
+  letter-spacing: 0.06em;
+  color: #565564;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   font-size: 11px;
   font-weight: 600;
   border: 1px solid transparent;
 }
 
 .badge-muted {
-  background: #f4f4f5;
-  border-color: #e4e4e7;
-  color: #52525b;
+  background: #f3f3f4;
+  border-color: #e7e7e9;
+  color: #565564;
 }
 
 .badge-ok {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #065f46;
+  background: #edfbf3;
+  border-color: #a7e8ca;
+  color: #0f6841;
 }
 
 .badge-active {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background: #fdf2f6;
+  border-color: #f6bfd5;
+  color: #c92a67;
 }
 
 .detail {
-  margin: 6px 0 0;
+  margin: 7px 0 0;
   font-size: 12px;
-  color: #52525b;
-  word-break: break-all;
+  line-height: 1.45;
+  color: #565564;
+  word-break: break-word;
 }
 
 .draft-box {
-  margin-top: 6px;
+  margin-top: 7px;
   font-size: 12px;
-  color: #18181b;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #0d0c22;
 }
 
 .draft-meta {
   margin-top: 4px;
   font-size: 11px;
-  color: #71717a;
+  font-weight: 400;
+  color: #565564;
 }

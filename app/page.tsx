@@ -2,78 +2,86 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-start gap-8 py-8">
-      <div className="space-y-3">
-        <span className="inline-flex items-center rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 font-mono text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-          Phase 1 · Draft Workflow
-        </span>
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 sm:text-4xl dark:text-zinc-50">
+    <div className="mx-auto flex max-w-4xl flex-col gap-10 py-6 sm:py-14">
+      {/* Minimal Focused Header */}
+      <section className="space-y-4">
+        <h1 className="text-4xl font-extrabold tracking-[-0.035em] text-foreground sm:text-5xl">
           Techwitpro Design Publisher
         </h1>
-        <p className="text-base leading-relaxed text-zinc-600 dark:text-zinc-400">
-          Upload a single design image to automatically generate Dribbble and
-          Pinterest draft copy with Gemini vision, then review generated entries
-          in the draft queue.
+        <p className="max-w-xl text-base leading-relaxed text-muted">
+          Upload design shots, generate Dribbble &amp; Pinterest copy, and
+          prepare approved drafts for publishing.
         </p>
-      </div>
+      </section>
 
-      <div className="grid w-full gap-4 sm:grid-cols-2">
-        <Link
-          href="/upload"
-          className="group rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-zinc-300 hover:shadow dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
-        >
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900">
-            <svg
-              aria-hidden="true"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.75}
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"
-              />
-            </svg>
-          </div>
-          <h2 className="text-base font-semibold text-zinc-900 group-hover:underline dark:text-zinc-50">
-            Upload Design
-          </h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Drag and drop a design shot. No caption inputs required.
-          </p>
+      {/* Two Primary Workspaces */}
+      <section aria-label="Workspaces" className="grid gap-5 sm:grid-cols-2">
+        <Link href="/upload" className="group block">
+          <article className="flex h-full flex-col rounded-3xl border border-border bg-surface p-7 transition duration-200 group-hover:-translate-y-0.5 group-hover:border-border-strong group-hover:shadow-[0_12px_28px_rgb(13_12_34/0.06)]">
+            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong">
+              <svg
+                aria-hidden="true"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"
+                />
+              </svg>
+            </div>
+
+            <h2 className="text-lg font-bold tracking-[-0.02em] text-foreground">
+              Upload Shot
+            </h2>
+            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
+              Drop images or videos and pick a cover to generate a draft.
+            </p>
+
+            <span className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full bg-foreground px-5 py-2 text-xs font-semibold text-surface transition group-hover:opacity-90">
+              Open Uploader
+              <span aria-hidden="true">&rarr;</span>
+            </span>
+          </article>
         </Link>
 
-        <Link
-          href="/queue"
-          className="group rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-zinc-300 hover:shadow dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
-        >
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
-            <svg
-              aria-hidden="true"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.75}
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
-              />
-            </svg>
-          </div>
-          <h2 className="text-base font-semibold text-zinc-900 group-hover:underline dark:text-zinc-50">
-            Draft Queue
-          </h2>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            View thumbnails, Dribbble titles, confidence scores, and status.
-          </p>
+        <Link href="/queue" className="group block">
+          <article className="flex h-full flex-col rounded-3xl border border-border bg-surface p-7 transition duration-200 group-hover:-translate-y-0.5 group-hover:border-border-strong group-hover:shadow-[0_12px_28px_rgb(13_12_34/0.06)]">
+            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-subtle text-foreground">
+              <svg
+                aria-hidden="true"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"
+                />
+              </svg>
+            </div>
+
+            <h2 className="text-lg font-bold tracking-[-0.02em] text-foreground">
+              Shots Queue
+            </h2>
+            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
+              Review generated shots, edit blocks, and approve drafts.
+            </p>
+
+            <span className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-surface px-5 py-2 text-xs font-semibold text-foreground transition group-hover:border-border-strong group-hover:bg-surface-subtle">
+              Open Queue
+              <span aria-hidden="true">&rarr;</span>
+            </span>
+          </article>
         </Link>
-      </div>
+      </section>
     </div>
   );
 }

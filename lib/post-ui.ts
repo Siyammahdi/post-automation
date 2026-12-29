@@ -1,14 +1,24 @@
 import type { PostStatus } from "@/lib/schemas";
 
 export const STATUS_STYLES: Record<PostStatus, string> = {
-  draft:
-    "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200",
-  approved:
-    "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-300",
-  published:
-    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300",
-  failed:
-    "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300",
+  draft: "border-[#e7e7e9] bg-[#f3f3f4] text-[#3d3d4e]",
+  approved: "border-[#bfd6ff] bg-[#eff5ff] text-[#1746a2]",
+  published: "border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]",
+  failed: "border-[#f8c4d1] bg-[#fff1f4] text-[#a51c48]",
+};
+
+export const STATUS_DOT_STYLES: Record<PostStatus, string> = {
+  draft: "bg-[#6e6d7a]",
+  approved: "bg-[#2563eb]",
+  published: "bg-[#10b981]",
+  failed: "bg-[#e11d48]",
+};
+
+export const STATUS_LABELS: Record<PostStatus, string> = {
+  draft: "Draft",
+  approved: "Approved",
+  published: "Published",
+  failed: "Failed",
 };
 
 export function formatConfidence(value: number): number {

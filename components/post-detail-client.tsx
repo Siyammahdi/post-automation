@@ -3,7 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { DribbbleBlockEditor } from "@/components/dribbble-block-editor";
 import {
   FIXED_BLOCKS,
@@ -15,7 +22,12 @@ import {
   type PostAsset,
   type PostBlock,
 } from "@/lib/fixed-blocks";
-import { formatConfidence, STATUS_STYLES } from "@/lib/post-ui";
+import {
+  formatConfidence,
+  STATUS_DOT_STYLES,
+  STATUS_LABELS,
+  STATUS_STYLES,
+} from "@/lib/post-ui";
 import type { PostRecord } from "@/lib/schemas";
 
 interface EditableFields {
@@ -89,6 +101,10 @@ function toAbsoluteUrl(rawUrl: string, origin: string): string {
   }
 }
 
+function isHexColor(value: string): boolean {
+  return /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value.trim());
+}
+
 function resolveBlocksForExtension(
   blocks: PostBlock[],
   assets: PostAsset[],
@@ -156,20 +172,20 @@ export function PostDetailSkeleton() {
   return (
     <div className="space-y-6 animate-pulse">
       <div className="flex items-center justify-between gap-4">
-        <div className="h-5 w-32 rounded bg-zinc-200 dark:bg-zinc-800" />
+        <div className="h-7 w-48 rounded-full bg-surface-subtle" />
         <div className="flex gap-2">
-          <div className="h-9 w-36 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
-          <div className="h-9 w-28 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
-          <div className="h-9 w-24 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-10 w-36 rounded-full bg-surface-subtle" />
+          <div className="h-10 w-28 rounded-full bg-surface-subtle" />
+          <div className="h-10 w-24 rounded-full bg-surface-subtle" />
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
-          <div className="aspect-[4/3] rounded-2xl bg-zinc-200 dark:bg-zinc-800" />
-          <div className="h-28 rounded-2xl bg-zinc-200 dark:bg-zinc-800" />
+          <div className="aspect-[4/3] rounded-3xl bg-surface-subtle" />
+          <div className="h-32 rounded-3xl bg-surface-subtle" />
         </div>
-        <div className="h-[520px] rounded-2xl bg-zinc-200 dark:bg-zinc-800 lg:col-span-7" />
+        <div className="h-[580px] rounded-3xl bg-surface-subtle lg:col-span-7" />
       </div>
     </div>
   );
@@ -184,6 +200,7 @@ export function PostDetailClient() {
   const [fields, setFields] = useState<EditableFields | null>(null);
   const [savedFields, setSavedFields] = useState<EditableFields | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>("dribbble");
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -195,14 +212,16 @@ export function PostDetailClient() {
   } | null>(null);
 
   const [copiedPinterest, setCopiedPinterest] = useState(false);
-  const [showRejectConfirm, setShowRejectConfirm] = useState(false);
   const [extensionConnected, setExtensionConnected] = useState(false);
-  const [showInstallModal, setShowInstallModal] = useState(false);
   const [sendingTarget, setSendingTarget] = useState<
     "dribbble" | "pinterest" | null
   >(null);
 
   const bypassUnsavedRef = useRef(false);
+  const installDialogRef = useRef<HTMLDialogElement | null>(null);
+  const rejectDialogRef = useRef<HTMLDialogElement | null>(null);
+  const dribbbleTabRef = useRef<HTMLButtonElement | null>(null);
+  const pinterestTabRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const checkConnection = () => {
@@ -252,9 +271,16 @@ export function PostDetailClient() {
     };
     const editable = toEditableFields(hydrated);
     bypassUnsavedRef.current = false;
+    setBusyAction(null);
+    setSendingTarget(null);
     setPost(hydrated);
     setFields(editable);
     setSavedFields(editable);
+    setSelectedAssetId(
+      normalized.assets.find((a) => a.is_cover)?.id ??
+        normalized.assets[0]?.id ??
+        null
+    );
   }, []);
 
   const fetchPost = useCallback(async () => {
@@ -311,6 +337,8 @@ export function PostDetailClient() {
       .finally(() => {
         if (!active) return;
         setIsLoading(false);
+        setBusyAction(null);
+        setSendingTarget(null);
       });
 
     return () => {
@@ -450,6 +478,8 @@ export function PostDetailClient() {
       }
 
       applyPost(payload.post);
+      setBusyAction(null);
+      setSendingTarget(null);
       bypassUnsavedRef.current = true;
       router.push("/queue");
     } catch (err) {
@@ -457,6 +487,7 @@ export function PostDetailClient() {
         type: "error",
         message: err instanceof Error ? err.message : "Failed to approve draft.",
       });
+    } finally {
       setBusyAction(null);
     }
   };
@@ -464,7 +495,7 @@ export function PostDetailClient() {
   const handleRejectConfirm = async () => {
     if (!post || busyAction) return;
 
-    setShowRejectConfirm(false);
+    rejectDialogRef.current?.close();
     setBusyAction("reject");
     setFeedback(null);
 
@@ -484,6 +515,8 @@ export function PostDetailClient() {
       }
 
       applyPost(payload.post);
+      setBusyAction(null);
+      setSendingTarget(null);
       bypassUnsavedRef.current = true;
       router.push("/queue");
     } catch (err) {
@@ -491,6 +524,7 @@ export function PostDetailClient() {
         type: "error",
         message: err instanceof Error ? err.message : "Failed to reject draft.",
       });
+    } finally {
       setBusyAction(null);
     }
   };
@@ -564,11 +598,19 @@ export function PostDetailClient() {
     }
   };
 
+  const openInstallDialog = () => {
+    installDialogRef.current?.showModal();
+  };
+
+  const openRejectDialog = () => {
+    rejectDialogRef.current?.showModal();
+  };
+
   const handleOpenUpload = async (target: "dribbble" | "pinterest") => {
     if (!post || !fields) return;
 
     if (!extensionConnected) {
-      setShowInstallModal(true);
+      openInstallDialog();
       return;
     }
 
@@ -681,6 +723,18 @@ export function PostDetailClient() {
     }
   };
 
+  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    if (activeTab === "dribbble") {
+      setActiveTab("pinterest");
+      pinterestTabRef.current?.focus();
+    } else {
+      setActiveTab("dribbble");
+      dribbbleTabRef.current?.focus();
+    }
+  };
+
   if (isLoading) {
     return <PostDetailSkeleton />;
   }
@@ -690,7 +744,7 @@ export function PostDetailClient() {
       <div className="space-y-4">
         <Link
           href="/queue"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-foreground transition hover:bg-surface-subtle"
         >
           <span aria-hidden="true">&larr;</span>
           Back to Queue
@@ -698,13 +752,13 @@ export function PostDetailClient() {
 
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f8c4d1] bg-[#fff1f4] px-5 py-4 text-sm text-[#a51c48]"
         >
           <span>{loadError ?? "Post not found."}</span>
           <button
             type="button"
             onClick={() => void reloadPost()}
-            className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100 dark:border-red-800 dark:bg-red-950 dark:text-red-200 dark:hover:bg-red-900/60"
+            className="rounded-full border border-current/25 bg-surface px-4 py-1.5 text-xs font-semibold text-foreground transition hover:opacity-90"
           >
             Retry
           </button>
@@ -715,8 +769,15 @@ export function PostDetailClient() {
 
   const confidencePercent = formatConfidence(post.confidence);
   const statusStyle = STATUS_STYLES[post.status] ?? STATUS_STYLES.draft;
+  const statusDot = STATUS_DOT_STYLES[post.status] ?? STATUS_DOT_STYLES.draft;
+  const statusLabel = STATUS_LABELS[post.status] ?? post.status;
   const warnings = normalizeWarnings(post.needs_human_check);
   const parsedTags = parseTags(fields.dribbble_tags_text);
+
+  const selectedAsset =
+    post.assets?.find((a) => a.id === selectedAssetId) ??
+    post.assets?.[0] ??
+    null;
 
   const dribbbleTitleLength = fields.dribbble_title.length;
   const dribbbleTitleOver = dribbbleTitleLength > 60;
@@ -733,44 +794,51 @@ export function PostDetailClient() {
 
   return (
     <div className="space-y-6">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <Link
-            href="/queue"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-          >
-            <span aria-hidden="true">&larr;</span>
-            Back to Queue
-          </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-              Review Draft
-            </h1>
-            {isDirty && (
-              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-                Unsaved changes
-              </span>
-            )}
+      {/* Studio Action Bar */}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/queue"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-1 text-xs font-semibold text-muted transition hover:border-border-strong hover:text-foreground"
+            >
+              <span aria-hidden="true">&larr;</span>
+              Queue
+            </Link>
+
             {extensionConnected ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#a7e8ca] bg-[#edfbf3] px-3 py-1 text-xs font-semibold text-[#0f6841]">
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                  className="h-1.5 w-1.5 rounded-full bg-[#10b981]"
                 />
                 Extension connected
               </span>
             ) : (
               <button
                 type="button"
-                onClick={() => setShowInstallModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 bg-white px-2.5 py-0.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                onClick={openInstallDialog}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-foreground transition hover:border-border-strong hover:bg-surface-subtle"
               >
                 Install extension
               </button>
             )}
+
+            {isDirty && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                />
+                Unsaved changes
+              </span>
+            )}
           </div>
-          <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+
+          <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-[28px]">
+            {fields.dribbble_title.trim() || "Untitled Shot"}
+          </h1>
+          <p className="font-mono text-xs text-muted">
             ID: {post.id} · {post.assets?.length ?? 1} asset
             {(post.assets?.length ?? 1) === 1 ? "" : "s"}
           </p>
@@ -783,7 +851,7 @@ export function PostDetailClient() {
                 type="button"
                 onClick={() => void handleOpenUpload("dribbble")}
                 disabled={isBusy || sendingTarget !== null}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-3.5 text-sm font-medium text-pink-700 transition hover:bg-pink-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-pink-900/60 dark:bg-pink-950/40 dark:text-pink-300 dark:hover:bg-pink-950/70"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#ea4c89] px-4 text-sm font-semibold text-white transition hover:bg-[#d93d79] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sendingTarget === "dribbble"
                   ? "Opening…"
@@ -793,7 +861,7 @@ export function PostDetailClient() {
                 type="button"
                 onClick={() => void handleOpenUpload("pinterest")}
                 disabled={isBusy || sendingTarget !== null}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-sm font-medium text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#f8c4d1] bg-[#fff1f4] px-4 text-sm font-semibold text-[#a51c48] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sendingTarget === "pinterest"
                   ? "Opening…"
@@ -806,7 +874,7 @@ export function PostDetailClient() {
             type="button"
             onClick={() => void handleRegenerate()}
             disabled={isBusy}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 text-sm font-medium text-foreground transition hover:border-border-strong hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busyAction === "regenerate" ? (
               <>
@@ -817,7 +885,7 @@ export function PostDetailClient() {
                 Regenerating…
               </>
             ) : (
-              "Regenerate caption"
+              "Regenerate"
             )}
           </button>
 
@@ -825,16 +893,16 @@ export function PostDetailClient() {
             type="button"
             onClick={() => void handleSave()}
             disabled={isBusy || !isDirty}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="inline-flex h-10 items-center justify-center rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-foreground transition hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-45"
           >
             {busyAction === "save" ? "Saving…" : "Save changes"}
           </button>
 
           <button
             type="button"
-            onClick={() => setShowRejectConfirm(true)}
+            onClick={openRejectDialog}
             disabled={isBusy}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3.5 text-sm font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+            className="inline-flex h-10 items-center justify-center rounded-full border border-[#f8c4d1] bg-[#fff1f4] px-4 text-sm font-semibold text-[#a51c48] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busyAction === "reject" ? "Rejecting…" : "Reject"}
           </button>
@@ -843,112 +911,148 @@ export function PostDetailClient() {
             type="button"
             onClick={() => void handleApprove()}
             disabled={isBusy}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+            className="inline-flex h-10 items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-surface transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busyAction === "approve" ? "Approving…" : "Approve"}
           </button>
         </div>
       </div>
 
+      {/* Feedback Banner */}
       {feedback && (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`rounded-xl border px-4 py-3 text-sm ${
+          className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm ${
             feedback.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-              : "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+              ? "border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]"
+              : "border-[#f8c4d1] bg-[#fff1f4] text-[#a51c48]"
           }`}
         >
-          {feedback.message}
+          <span aria-hidden="true" className="font-bold">
+            {feedback.type === "success" ? "✓" : "!"}
+          </span>
+          <span>{feedback.message}</span>
         </div>
       )}
 
-      {/* Main Split Layout */}
+      {/* Main Split Studio Layout */}
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        {/* Left Column: Cover Image, Meta, Warnings, Analysis */}
-        <div className="space-y-4 lg:col-span-5">
-          <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="relative bg-zinc-100 dark:bg-zinc-950">
-              <Image
-                src={post.image_url}
-                alt={post.pinterest_alt_text || post.dribbble_title}
-                width={1200}
-                height={900}
-                unoptimized
-                className="max-h-[420px] w-full object-contain"
-              />
+        {/* Left Showcase Column (Sticky on desktop) */}
+        <div className="space-y-4 lg:sticky lg:top-24 lg:col-span-5">
+          <div className="overflow-hidden rounded-3xl border border-border bg-surface shadow-[0_10px_30px_rgb(13_12_34/0.05)]">
+            <div className="relative flex min-h-[280px] items-center justify-center bg-surface-subtle p-2">
+              {selectedAsset?.kind === "video" && selectedAsset.url ? (
+                <video
+                  src={selectedAsset.url}
+                  controls
+                  muted
+                  playsInline
+                  className="max-h-[420px] w-full rounded-2xl object-contain"
+                />
+              ) : (
+                <Image
+                  src={selectedAsset?.url || post.image_url}
+                  alt={
+                    selectedAsset?.name ||
+                    post.pinterest_alt_text ||
+                    post.dribbble_title
+                  }
+                  width={1200}
+                  height={900}
+                  unoptimized
+                  className="max-h-[420px] w-full rounded-2xl object-contain"
+                />
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3.5 dark:border-zinc-800">
+            {/* Status & Confidence Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
               <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${statusStyle}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${statusStyle}`}
               >
-                {post.status}
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${statusDot}`}
+                />
+                {statusLabel}
               </span>
 
               <div className="flex items-center gap-2.5">
-                <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                <span className="text-xs font-medium text-muted">
                   Confidence
                 </span>
-                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                <div className="h-1.5 w-24 overflow-hidden rounded-full bg-border">
                   <div
-                    className="h-full rounded-full bg-zinc-900 dark:bg-zinc-100"
+                    className="h-full rounded-full bg-foreground"
                     style={{ width: `${confidencePercent}%` }}
                   />
                 </div>
-                <span className="font-mono text-xs text-zinc-700 dark:text-zinc-300">
+                <span className="font-mono text-xs font-semibold text-foreground">
                   {confidencePercent}%
                 </span>
               </div>
             </div>
 
+            {/* Interactive Asset Switcher Strip */}
             {post.assets && post.assets.length > 1 && (
-              <div className="border-t border-zinc-200 px-4 py-3 dark:border-zinc-800">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+              <div className="border-t border-border px-5 py-4">
+                <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
                   Uploaded Assets ({post.assets.length})
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {post.assets.map((asset, index) => (
-                    <div
-                      key={asset.id}
-                      className="relative h-12 w-16 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950"
-                      title={asset.name}
-                    >
-                      {asset.kind === "video" ? (
-                        <video
-                          src={asset.url}
-                          muted
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <Image
-                          src={asset.url}
-                          alt={asset.name}
-                          width={128}
-                          height={96}
-                          unoptimized
-                          className="h-full w-full object-cover"
-                        />
-                      )}
-                      <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 font-mono text-[9px] text-white">
-                        {asset.is_cover ? "C" : index + 1}
-                      </span>
-                    </div>
-                  ))}
+                  {post.assets.map((asset, index) => {
+                    const active = asset.id === selectedAsset?.id;
+                    return (
+                      <button
+                        key={asset.id}
+                        type="button"
+                        onClick={() => setSelectedAssetId(asset.id)}
+                        title={asset.name}
+                        aria-pressed={active}
+                        className={`relative aspect-[4/3] w-16 overflow-hidden rounded-xl border transition ${
+                          active
+                            ? "border-[#ea4c89] ring-2 ring-[#ea4c89]/25"
+                            : "border-border hover:border-border-strong"
+                        }`}
+                      >
+                        {asset.kind === "video" ? (
+                          <video
+                            src={asset.url}
+                            muted
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <Image
+                            src={asset.url}
+                            alt={asset.name}
+                            width={128}
+                            height={96}
+                            unoptimized
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                        <span className="absolute bottom-1 left-1 rounded-full bg-[#0d0c22]/80 px-1.5 font-mono text-[9px] font-semibold text-white">
+                          {asset.is_cover ? "C" : index + 1}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
           </div>
 
+          {/* Needs Human Check Warnings */}
           {warnings.length > 0 && (
             <div
               role="note"
-              className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30"
+              className="rounded-3xl border border-amber-200 bg-amber-50 p-5"
             >
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-amber-900 dark:text-amber-300">
+              <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900">
+                <span aria-hidden="true">⚠</span>
                 Needs Human Check ({warnings.length})
               </h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-sm text-amber-800 dark:text-amber-200">
+              <ul className="mt-2.5 list-disc space-y-1.5 pl-4 text-sm text-amber-900/90">
                 {warnings.map((warning, index) => (
                   <li key={`${index}-${warning.slice(0, 24)}`}>{warning}</li>
                 ))}
@@ -957,44 +1061,38 @@ export function PostDetailClient() {
           )}
 
           {/* Collapsible Analysis Summary */}
-          <details className="group rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-              <span>Analysis Summary</span>
+          <details className="group rounded-3xl border border-border bg-surface shadow-[0_6px_24px_rgb(13_12_34/0.03)]">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-bold text-foreground">
+              <span>AI Analysis Summary</span>
               <span
                 aria-hidden="true"
-                className="text-xs text-zinc-500 transition-transform group-open:rotate-180 dark:text-zinc-400"
+                className="text-xs text-muted transition-transform duration-200 group-open:rotate-180"
               >
                 &#9662;
               </span>
             </summary>
 
-            <div className="space-y-4 border-t border-zinc-200 px-4 py-4 text-sm dark:border-zinc-800">
-              <p className="leading-relaxed text-zinc-700 dark:text-zinc-300">
+            <div className="space-y-4 border-t border-border px-5 py-4 text-sm">
+              <p className="leading-relaxed text-muted">
                 {post.analysis?.summary || "No analysis summary available."}
               </p>
 
               <dl className="grid gap-3 text-xs sm:grid-cols-2">
                 <div>
-                  <dt className="font-medium text-zinc-500 dark:text-zinc-400">
-                    Design Type
-                  </dt>
-                  <dd className="mt-0.5 text-zinc-900 dark:text-zinc-100">
+                  <dt className="font-semibold text-muted">Design Type</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
                     {post.analysis?.design_type || "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="font-medium text-zinc-500 dark:text-zinc-400">
-                    Primary Subject
-                  </dt>
-                  <dd className="mt-0.5 text-zinc-900 dark:text-zinc-100">
+                  <dt className="font-semibold text-muted">Primary Subject</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
                     {post.analysis?.primary_subject || "—"}
                   </dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="font-medium text-zinc-500 dark:text-zinc-400">
-                    Visual Style
-                  </dt>
-                  <dd className="mt-0.5 text-zinc-900 dark:text-zinc-100">
+                  <dt className="font-semibold text-muted">Visual Style</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
                     {post.analysis?.visual_style || "—"}
                   </dd>
                 </div>
@@ -1002,15 +1100,22 @@ export function PostDetailClient() {
 
               {post.analysis?.color_palette?.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  <h3 className="text-xs font-semibold text-muted">
                     Color Palette
                   </h3>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {post.analysis.color_palette.map((color) => (
                       <span
                         key={color}
-                        className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-2.5 py-1 font-mono text-[11px] text-foreground"
                       >
+                        {isHexColor(color) && (
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 rounded-full border border-black/15"
+                            style={{ backgroundColor: color.trim() }}
+                          />
+                        )}
                         {color}
                       </span>
                     ))}
@@ -1020,14 +1125,14 @@ export function PostDetailClient() {
 
               {post.analysis?.visible_ui_elements?.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  <h3 className="text-xs font-semibold text-muted">
                     Visible UI Elements
                   </h3>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {post.analysis.visible_ui_elements.map((element) => (
                       <span
                         key={element}
-                        className="inline-flex items-center rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                        className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-[11px] font-medium text-foreground"
                       >
                         {element}
                       </span>
@@ -1039,22 +1144,27 @@ export function PostDetailClient() {
           </details>
         </div>
 
-        {/* Right Column: Dribbble Block Builder & Pinterest Tabs */}
-        <div className="rounded-2xl border border-zinc-200 bg-white shadow-sm lg:col-span-7 dark:border-zinc-800 dark:bg-zinc-900">
+        {/* Right Composer Column */}
+        <div className="overflow-hidden rounded-3xl border border-border bg-surface shadow-[0_10px_30px_rgb(13_12_34/0.05)] lg:col-span-7">
+          {/* Accessible Underline Tablist */}
           <div
             role="tablist"
             aria-label="Caption platforms"
-            className="flex border-b border-zinc-200 px-2 pt-2 dark:border-zinc-800"
+            onKeyDown={handleTabKeyDown}
+            className="flex border-b border-border px-4 pt-2"
           >
             <button
+              ref={dribbbleTabRef}
+              id="tab-dribbble"
               type="button"
               role="tab"
+              tabIndex={activeTab === "dribbble" ? 0 : -1}
               aria-selected={activeTab === "dribbble"}
               onClick={() => setActiveTab("dribbble")}
-              className={`relative flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-sm font-medium transition ${
+              className={`relative flex items-center gap-2 px-4 py-3 text-sm font-semibold transition ${
                 activeTab === "dribbble"
-                  ? "bg-white text-zinc-900 after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-zinc-900 dark:bg-zinc-900 dark:text-zinc-50 dark:after:bg-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  ? "text-foreground"
+                  : "text-muted hover:text-foreground"
               }`}
             >
               Dribbble
@@ -1067,14 +1177,17 @@ export function PostDetailClient() {
             </button>
 
             <button
+              ref={pinterestTabRef}
+              id="tab-pinterest"
               type="button"
               role="tab"
+              tabIndex={activeTab === "pinterest" ? 0 : -1}
               aria-selected={activeTab === "pinterest"}
               onClick={() => setActiveTab("pinterest")}
-              className={`relative flex items-center gap-2 rounded-t-xl px-4 py-2.5 text-sm font-medium transition ${
+              className={`relative flex items-center gap-2 px-4 py-3 text-sm font-semibold transition ${
                 activeTab === "pinterest"
-                  ? "bg-white text-zinc-900 after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-zinc-900 dark:bg-zinc-900 dark:text-zinc-50 dark:after:bg-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  ? "text-foreground"
+                  : "text-muted hover:text-foreground"
               }`}
             >
               Pinterest
@@ -1087,22 +1200,26 @@ export function PostDetailClient() {
             </button>
           </div>
 
-          {activeTab === "dribbble" ? (
-            <div role="tabpanel" className="space-y-5 p-5">
+          <div
+            role="tabpanel"
+            aria-labelledby="tab-dribbble"
+            hidden={activeTab !== "dribbble"}
+          >
+            <div className="space-y-6 p-6">
               {/* Dribbble Title */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="dribbble-title"
-                    className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+                    className="text-sm font-bold text-foreground"
                   >
-                    Title
+                    Shot Title
                   </label>
                   <span
-                    className={`font-mono text-xs ${
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                       dribbbleTitleOver
-                        ? "font-semibold text-amber-600 dark:text-amber-400"
-                        : "text-zinc-500 dark:text-zinc-400"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-surface-subtle text-muted"
                     }`}
                   >
                     {dribbbleTitleLength} / 60
@@ -1116,34 +1233,37 @@ export function PostDetailClient() {
                     updateField("dribbble_title", event.target.value)
                   }
                   disabled={isBusy}
-                  className={`w-full rounded-xl border bg-white px-3.5 py-2 text-sm text-zinc-900 outline-none transition focus:ring-2 disabled:opacity-60 dark:bg-zinc-950 dark:text-zinc-100 ${
+                  className={`w-full rounded-2xl border bg-surface-subtle/50 px-4 py-2.5 text-sm font-medium text-foreground outline-none transition focus:bg-surface focus:ring-2 disabled:opacity-60 ${
                     dribbbleTitleOver
-                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200 dark:border-amber-700 dark:focus:ring-amber-900/50"
-                      : "border-zinc-300 focus:border-zinc-900 focus:ring-zinc-200 dark:border-zinc-700 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200"
+                      : "border-border focus:border-[#ea4c89] focus:ring-[#ea4c89]/20"
                   }`}
                 />
                 {dribbbleTitleOver && (
-                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                  <p className="text-xs font-medium text-amber-700">
                     Warning: Dribbble title exceeds 60 characters (
                     {dribbbleTitleLength - 60} over).
                   </p>
                 )}
               </div>
 
-              {/* Dribbble Tags (up to 19) */}
-              <div className="space-y-1.5">
+              {/* Dribbble Tags */}
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="dribbble-tags"
-                    className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+                    className="text-sm font-bold text-foreground"
                   >
-                    Tags (comma-separated, fixed service + project tags)
+                    Tags
+                    <span className="ml-2 text-xs font-normal text-muted">
+                      comma-separated
+                    </span>
                   </label>
                   <span
-                    className={`font-mono text-xs ${
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                       dribbbleTagsOver
-                        ? "font-semibold text-amber-600 dark:text-amber-400"
-                        : "text-zinc-500 dark:text-zinc-400"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-surface-subtle text-muted"
                     }`}
                   >
                     {parsedTags.length} / {MAX_DRIBBBLE_TAGS}
@@ -1158,14 +1278,14 @@ export function PostDetailClient() {
                   }
                   disabled={isBusy}
                   placeholder="mobile ui, wellness app, ui design, ux design"
-                  className={`w-full rounded-xl border bg-white px-3.5 py-2 text-sm text-zinc-900 outline-none transition focus:ring-2 disabled:opacity-60 dark:bg-zinc-950 dark:text-zinc-100 ${
+                  className={`w-full rounded-2xl border bg-surface-subtle/50 px-4 py-2.5 text-sm text-foreground outline-none transition focus:bg-surface focus:ring-2 disabled:opacity-60 ${
                     dribbbleTagsOver
-                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200 dark:border-amber-700 dark:focus:ring-amber-900/50"
-                      : "border-zinc-300 focus:border-zinc-900 focus:ring-zinc-200 dark:border-zinc-700 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200"
+                      : "border-border focus:border-[#ea4c89] focus:ring-[#ea4c89]/20"
                   }`}
                 />
                 {dribbbleTagsOver && (
-                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                  <p className="text-xs font-medium text-amber-700">
                     Warning: More than {MAX_DRIBBBLE_TAGS} tags (
                     {parsedTags.length} total). Trim{" "}
                     {parsedTags.length - MAX_DRIBBBLE_TAGS}.
@@ -1176,7 +1296,7 @@ export function PostDetailClient() {
                     {parsedTags.map((tag, index) => (
                       <span
                         key={`${tag}-${index}`}
-                        className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                        className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-medium text-foreground"
                       >
                         {tag}
                       </span>
@@ -1185,9 +1305,9 @@ export function PostDetailClient() {
                 )}
               </div>
 
-              <hr className="border-zinc-200 dark:border-zinc-800" />
+              <hr className="border-border" />
 
-              {/* Flexible Block List */}
+              {/* Flexible Block List + Live Shot Preview */}
               <DribbbleBlockEditor
                 blocks={fields.blocks}
                 assets={post.assets ?? []}
@@ -1196,36 +1316,40 @@ export function PostDetailClient() {
                 onChange={(nextBlocks) => updateField("blocks", nextBlocks)}
               />
             </div>
-          ) : (
-            <div role="tabpanel" className="space-y-5 p-5">
-              {/* Copy Button */}
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Manual Pinterest copy ready to paste.
+          </div>
+
+          <div
+            role="tabpanel"
+            aria-labelledby="tab-pinterest"
+            hidden={activeTab !== "pinterest"}
+          >
+            <div className="space-y-5 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle/55 px-4 py-3">
+                <p className="text-xs font-medium text-muted">
+                  Ready to paste into Pinterest Pin Builder.
                 </p>
                 <button
                   type="button"
                   onClick={() => void handleCopyPinterest()}
-                  className="inline-flex h-8 items-center justify-center rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  className="inline-flex h-8 items-center justify-center rounded-full bg-foreground px-4 text-xs font-semibold text-surface transition hover:opacity-90"
                 >
                   {copiedPinterest ? "Copied!" : "Copy Pinterest caption"}
                 </button>
               </div>
 
-              {/* Pinterest Title */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="pinterest-title"
-                    className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+                    className="text-sm font-bold text-foreground"
                   >
-                    Title
+                    Pin Title
                   </label>
                   <span
-                    className={`font-mono text-xs ${
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                       pinterestTitleOver
-                        ? "font-semibold text-amber-600 dark:text-amber-400"
-                        : "text-zinc-500 dark:text-zinc-400"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-surface-subtle text-muted"
                     }`}
                   >
                     {pinterestTitleLength} / 100
@@ -1239,34 +1363,33 @@ export function PostDetailClient() {
                     updateField("pinterest_title", event.target.value)
                   }
                   disabled={isBusy}
-                  className={`w-full rounded-xl border bg-white px-3.5 py-2 text-sm text-zinc-900 outline-none transition focus:ring-2 disabled:opacity-60 dark:bg-zinc-950 dark:text-zinc-100 ${
+                  className={`w-full rounded-2xl border bg-surface-subtle/50 px-4 py-2.5 text-sm font-medium text-foreground outline-none transition focus:bg-surface focus:ring-2 disabled:opacity-60 ${
                     pinterestTitleOver
-                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200 dark:border-amber-700 dark:focus:ring-amber-900/50"
-                      : "border-zinc-300 focus:border-zinc-900 focus:ring-zinc-200 dark:border-zinc-700 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200"
+                      : "border-border focus:border-[#ea4c89] focus:ring-[#ea4c89]/20"
                   }`}
                 />
                 {pinterestTitleOver && (
-                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                  <p className="text-xs font-medium text-amber-700">
                     Warning: Pinterest title exceeds 100 characters (
                     {pinterestTitleLength - 100} over).
                   </p>
                 )}
               </div>
 
-              {/* Pinterest Description */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="pinterest-description"
-                    className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+                    className="text-sm font-bold text-foreground"
                   >
                     Description
                   </label>
                   <span
-                    className={`font-mono text-xs ${
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                       pinterestDescOver
-                        ? "font-semibold text-amber-600 dark:text-amber-400"
-                        : "text-zinc-500 dark:text-zinc-400"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-surface-subtle text-muted"
                     }`}
                   >
                     {pinterestDescLength} / 800
@@ -1280,27 +1403,26 @@ export function PostDetailClient() {
                     updateField("pinterest_description", event.target.value)
                   }
                   disabled={isBusy}
-                  className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm leading-relaxed text-zinc-900 outline-none transition focus:ring-2 disabled:opacity-60 dark:bg-zinc-950 dark:text-zinc-100 ${
+                  className={`w-full rounded-2xl border bg-surface-subtle/50 px-4 py-3 text-sm leading-relaxed text-foreground outline-none transition focus:bg-surface focus:ring-2 disabled:opacity-60 ${
                     pinterestDescOver
-                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200 dark:border-amber-700 dark:focus:ring-amber-900/50"
-                      : "border-zinc-300 focus:border-zinc-900 focus:ring-zinc-200 dark:border-zinc-700 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                      ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200"
+                      : "border-border focus:border-[#ea4c89] focus:ring-[#ea4c89]/20"
                   }`}
                 />
                 {pinterestDescOver && (
-                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                  <p className="text-xs font-medium text-amber-700">
                     Warning: Pinterest description exceeds 800 characters (
                     {pinterestDescLength - 800} over).
                   </p>
                 )}
               </div>
 
-              {/* Pinterest Board */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="pinterest-board"
-                  className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+                  className="text-sm font-bold text-foreground"
                 >
-                  Board
+                  Suggested Board
                 </label>
                 <input
                   id="pinterest-board"
@@ -1310,15 +1432,14 @@ export function PostDetailClient() {
                     updateField("pinterest_board", event.target.value)
                   }
                   disabled={isBusy}
-                  className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm text-zinc-900 outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-200 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                  className="w-full rounded-2xl border border-border bg-surface-subtle/50 px-4 py-2.5 text-sm text-foreground outline-none transition focus:border-[#ea4c89] focus:bg-surface focus:ring-2 focus:ring-[#ea4c89]/20 disabled:opacity-60"
                 />
               </div>
 
-              {/* Pinterest Alt Text */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="pinterest-alt-text"
-                  className="text-sm font-medium text-zinc-900 dark:text-zinc-100"
+                  className="text-sm font-bold text-foreground"
                 >
                   Alt Text
                 </label>
@@ -1330,117 +1451,113 @@ export function PostDetailClient() {
                     updateField("pinterest_alt_text", event.target.value)
                   }
                   disabled={isBusy}
-                  className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm leading-relaxed text-zinc-900 outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-200 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400 dark:focus:ring-zinc-800"
+                  className="w-full rounded-2xl border border-border bg-surface-subtle/50 px-4 py-3 text-sm leading-relaxed text-foreground outline-none transition focus:border-[#ea4c89] focus:bg-surface focus:ring-2 focus:ring-[#ea4c89]/20 disabled:opacity-60"
                 />
               </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* Install Extension Modal */}
-      {showInstallModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="install-ext-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-        >
-          <div className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="space-y-1.5">
-              <h2
-                id="install-ext-title"
-                className="text-base font-semibold text-zinc-900 dark:text-zinc-50"
-              >
-                Install Techwitpro Chrome Extension
-              </h2>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                Load the helper extension from the repo to auto-fill upload
-                forms without auto-publishing.
-              </p>
-            </div>
-
-            <ol className="list-decimal space-y-1.5 pl-5 text-sm text-zinc-700 dark:text-zinc-300">
-              <li>
-                Run{" "}
-                <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">
-                  .\node_modules\.bin\tsc.cmd -p extension/tsconfig.json
-                </code>
-              </li>
-              <li>
-                Open{" "}
-                <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">
-                  chrome://extensions
-                </code>{" "}
-                and enable <strong>Developer mode</strong>.
-              </li>
-              <li>
-                Click <strong>Load unpacked</strong> and select the{" "}
-                <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">
-                  extension/
-                </code>{" "}
-                folder.
-              </li>
-              <li>Refresh this page to see &ldquo;Extension connected&rdquo;.</li>
-            </ol>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowInstallModal(false)}
-                className="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-              >
-                Got it
-              </button>
-            </div>
+      {/* Native Modal Dialog: Install Extension */}
+      <dialog
+        ref={installDialogRef}
+        aria-labelledby="install-ext-title"
+        {...({ closedby: "any" } as Record<string, string>)}
+        className="m-auto w-full max-w-md rounded-3xl border border-border bg-surface p-0 text-foreground shadow-2xl"
+      >
+        <div className="space-y-4 p-6">
+          <div className="space-y-1.5">
+            <h1
+              id="install-ext-title"
+              className="text-lg font-bold tracking-[-0.02em] text-foreground"
+            >
+              Install Techwitpro Chrome Extension
+            </h1>
+            <p className="text-sm text-muted">
+              Load the helper extension from the repo to auto-fill upload forms
+              without auto-publishing.
+            </p>
           </div>
+
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-foreground/90">
+            <li>
+              Run{" "}
+              <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs">
+                .\node_modules\.bin\tsc.cmd -p extension/tsconfig.json
+              </code>
+            </li>
+            <li>
+              Open{" "}
+              <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs">
+                chrome://extensions
+              </code>{" "}
+              and enable <strong>Developer mode</strong>.
+            </li>
+            <li>
+              Click <strong>Load unpacked</strong> and select the{" "}
+              <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs">
+                extension/
+              </code>{" "}
+              folder.
+            </li>
+            <li>Refresh this page to see &ldquo;Extension connected&rdquo;.</li>
+          </ol>
+
+          <form method="dialog" className="flex justify-end pt-1">
+            <button
+              type="submit"
+              className="rounded-full bg-foreground px-5 py-2 text-sm font-semibold text-surface transition hover:opacity-90"
+            >
+              Got it
+            </button>
+          </form>
         </div>
-      )}
+      </dialog>
 
-      {/* Reject Confirmation Dialog */}
-      {showRejectConfirm && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reject-dialog-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-        >
-          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="space-y-1.5">
-              <h2
-                id="reject-dialog-title"
-                className="text-base font-semibold text-zinc-900 dark:text-zinc-50"
-              >
-                Reject this draft?
-              </h2>
-              <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                This will set the post status to{" "}
-                <span className="font-medium text-red-600 dark:text-red-400">
-                  failed
-                </span>{" "}
-                and return you to the queue.
-              </p>
-            </div>
+      {/* Native Modal Dialog: Reject Confirmation */}
+      <dialog
+        ref={rejectDialogRef}
+        aria-labelledby="reject-dialog-title"
+        className="m-auto w-full max-w-sm rounded-3xl border border-border bg-surface p-0 text-foreground shadow-2xl"
+      >
+        <div className="space-y-4 p-6">
+          <div className="space-y-1.5">
+            <h1
+              id="reject-dialog-title"
+              className="text-lg font-bold tracking-[-0.02em] text-foreground"
+            >
+              Reject this draft?
+            </h1>
+            <p className="text-sm text-muted">
+              This will set the shot status to{" "}
+              <span className="font-semibold text-[#a51c48]">
+                failed
+              </span>{" "}
+              and return you to the queue.
+            </p>
+          </div>
 
-            <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <form method="dialog">
               <button
-                type="button"
-                onClick={() => setShowRejectConfirm(false)}
-                className="rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                type="submit"
+                autoFocus
+                className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-surface-subtle"
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={() => void handleRejectConfirm()}
-                className="rounded-xl bg-red-600 px-3.5 py-2 text-sm font-medium text-white transition hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500"
-              >
-                Confirm Reject
-              </button>
-            </div>
+            </form>
+            <button
+              type="button"
+              onClick={() => void handleRejectConfirm()}
+              className="rounded-full bg-[#e11d48] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#be123c]"
+            >
+              Confirm Reject
+            </button>
           </div>
         </div>
-      )}
+      </dialog>
     </div>
   );
 }

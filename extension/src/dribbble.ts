@@ -799,7 +799,8 @@
 
   async function debuggerInsertText(
     plainText: string,
-    clearBeforeInsert = false
+    clearBeforeInsert = false,
+    debuggerMode: "insert" | "nudge" = "insert"
   ): Promise<{
     ok: boolean;
     beforeHtmlLen?: number;
@@ -813,6 +814,7 @@
         type: "DEBUGGER_INSERT_TEXT",
         plainText,
         clearBeforeInsert,
+        debuggerMode,
       })) as
         | {
             ok: boolean;
@@ -1358,10 +1360,17 @@
         );
       }
 
-      // Check dribbble.com fetch/XHR requests after text insertion + wait.
-      await TechwitproExt.sleep(300);
+      // Check dribbble.com fetch/XHR requests after text insertion.
+      // Autosave is debounced, so poll up to 2.5s before concluding
+      // no save fired (300ms was far too short and caused a
+      // destructive clear-and-retype on every run).
       let netLogs = await readNetworkLogs();
       let saveReqs = netLogs.filter((r) => /^(POST|PUT|PATCH)$/i.test(r.method));
+      for (let waited = 0; saveReqs.length === 0 && waited < 2500; waited += 250) {
+        await TechwitproExt.sleep(250);
+        netLogs = await readNetworkLogs();
+        saveReqs = netLogs.filter((r) => /^(POST|PUT|PATCH)$/i.test(r.method));
+      }
       if (netLogs.length === 0) {
         networkLogLines.push(
           `slot=#${slotNumber}: NO dribbble.com fetch/XHR requests fired after text insertion.`
@@ -1400,15 +1409,19 @@
         });
 
         await armNetworkLogger();
-        // Replace uncommitted DOM text cleanly with trusted CDP Input.insertText (avoids duplicates).
-        const dbgRes = await debuggerInsertText(plainText, pasteRes.ok);
-        await TechwitproExt.sleep(1000);
+        // Paste OK but no save request: keep the formatted text and
+        // send one trusted keystroke pair to trigger the editor's
+        // save transaction. Only replace text when paste failed.
+        const dbgRes = pasteRes.ok
+          ? await debuggerInsertText("", false, "nudge")
+          : await debuggerInsertText(plainText, false, "insert");
+        await TechwitproExt.sleep(1500);
         netLogs = await readNetworkLogs();
         saveReqs = netLogs.filter((r) => /^(POST|PUT|PATCH)$/i.test(r.method));
 
         if (dbgRes.ok) {
           finalOk = true;
-          finalMethod = "chrome.debugger-Input.insertText";
+          finalMethod = pasteRes.ok ? "html-paste+trusted-nudge" : "chrome.debugger-Input.insertText";
           htmlLenNote = `htmlLen ${dbgRes.beforeHtmlLen ?? 0}→${dbgRes.afterHtmlLen ?? 0}→${dbgRes.afterBlurHtmlLen ?? 0}`;
           commitMethodLog.push(
             `slot=#${slotNumber} (${block.type}): ${finalMethod}: COMMITTED (${htmlLenNote}, paragraphs=${dbgRes.paragraphsSent ?? 0})`

@@ -36,6 +36,7 @@ interface ChooserControlRequest {
   textNeedle?: string;
   plainText?: string;
   clearBeforeInsert?: boolean;
+  debuggerMode?: "insert" | "nudge";
   expectedBlocks?: ExpectedBlockSpec[];
 }
 
@@ -1212,7 +1213,7 @@ function readContentBlockOrderInMainWorld(): {
   const EXT_SEL =
     "#techwitpro-helper-drawer, #techwitpro-image-overlay, #techwitpro-status-toast";
   const IGNORE_ANCESTOR_SEL =
-    'header, nav, footer, aside, [class*="sidebar" i], [class*="media-uploader" i], [class*="uploader-preview" i], [class*="shot-preview" i]';
+    'header, nav, footer, [class*="uploader-preview" i], [class*="shot-preview" i]';
   const TIPTAP_SEL =
     'div.tiptap.ProseMirror[contenteditable="true"], div.tiptap.ProseMirror[contenteditable]';
 
@@ -1353,7 +1354,7 @@ async function reorderContentBlocksInMainWorld(
   const EXT_SEL =
     "#techwitpro-helper-drawer, #techwitpro-image-overlay, #techwitpro-status-toast";
   const IGNORE_ANCESTOR_SEL =
-    'header, nav, footer, aside, [class*="sidebar" i], [class*="media-uploader" i], [class*="uploader-preview" i], [class*="shot-preview" i]';
+    'header, nav, footer, [class*="uploader-preview" i], [class*="shot-preview" i]';
   const TIPTAP_SEL =
     'div.tiptap.ProseMirror[contenteditable="true"], div.tiptap.ProseMirror[contenteditable]';
 
@@ -1508,6 +1509,33 @@ async function reorderContentBlocksInMainWorld(
       });
       if (hit) return hit;
       cur = cur.parentElement;
+    }
+    // Fallback: controls may live in a floating toolbar outside the
+    // block's ancestors. Pick the matching button nearest in y to
+    // the block (within 120px), ignoring the extension overlay.
+    const blockRect = contentEl.getBoundingClientRect();
+    const candidates = Array.from(
+      document.querySelectorAll<HTMLElement>('button, [role="button"]')
+    ).filter((b) => {
+      if (b.closest(EXT_SEL) || b.hasAttribute("disabled")) return false;
+      const r = b.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return false;
+      const meta = `${b.getAttribute("aria-label") || ""} ${b.getAttribute("title") || ""} ${b.textContent || ""}`
+        .replace(/\s+/g, " ")
+        .trim();
+      return pattern.test(meta);
+    });
+    candidates.sort(
+      (a, b) =>
+        Math.abs(a.getBoundingClientRect().top - blockRect.top) -
+        Math.abs(b.getBoundingClientRect().top - blockRect.top)
+    );
+    const nearest = candidates[0];
+    if (
+      nearest &&
+      Math.abs(nearest.getBoundingClientRect().top - blockRect.top) <= 120
+    ) {
+      return nearest;
     }
     return null;
   };
@@ -1936,7 +1964,8 @@ function readNetworkLogsInMainWorld(): {
 async function handleDebuggerInsertText(
   tabId: number,
   plainText: string,
-  clearBeforeInsert = false
+  clearBeforeInsert = false,
+  mode: "insert" | "nudge" = "insert"
 ): Promise<{
   ok: boolean;
   beforeHtmlLen?: number;
@@ -1953,7 +1982,7 @@ async function handleDebuggerInsertText(
     .replace(/##/g, "")
     .trim();
 
-  if (!clean) {
+  if (!clean && mode !== "nudge") {
     return { ok: false, error: "Empty text for debugger Input.insertText." };
   }
 
@@ -1995,6 +2024,38 @@ async function handleDebuggerInsertText(
     await chrome.debugger.attach(target, "1.3");
     attached = true;
 
+    if (mode === "nudge") {
+      // Text already inserted with formatting; send one trusted
+      // keystroke pair (space + backspace) so the editor fires a
+      // real onUpdate/save transaction without touching content.
+      for (const key of [" ", "Backspace"]) {
+        await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
+          type: "keyDown",
+          key,
+          code: key === " " ? "Space" : "Backspace",
+          windowsVirtualKeyCode: key === " " ? 32 : 8,
+          nativeVirtualKeyCode: key === " " ? 32 : 8,
+          ...(key === " " ? { text: " " } : {}),
+        });
+        await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key,
+          code: key === " " ? "Space" : "Backspace",
+          windowsVirtualKeyCode: key === " " ? 32 : 8,
+          nativeVirtualKeyCode: key === " " ? 32 : 8,
+        });
+        await sleep(80);
+      }
+      await sleep(400);
+      return {
+        ok: true,
+        beforeHtmlLen: prepResult.htmlLen,
+        afterHtmlLen: prepResult.htmlLen,
+        afterBlurHtmlLen: prepResult.htmlLen,
+        paragraphsSent: 0,
+      };
+    }
+
     if (clearBeforeInsert) {
       await chrome.scripting.executeScript({
         target: { tabId },
@@ -2017,7 +2078,10 @@ async function handleDebuggerInsertText(
             sel.removeAllRanges();
             sel.addRange(range);
           }
-          ed.innerHTML = "";
+          // Never set innerHTML directly: that desyncs ProseMirror's
+          // document model from the DOM and Dribbble then drops the
+          // whole text block on Continue. Selection + trusted
+          // Backspace below deletes through the editor itself.
         },
       });
       await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
@@ -2316,7 +2380,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     handleDebuggerInsertText(
       tabId,
       String(msg.plainText || ""),
-      Boolean(msg.clearBeforeInsert)
+      Boolean(msg.clearBeforeInsert),
+      msg.debuggerMode === "nudge" ? "nudge" : "insert"
     )
       .then((res) => sendResponse(res))
       .catch((err: unknown) =>

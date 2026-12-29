@@ -49,6 +49,7 @@ declare namespace chrome.tabs {
   }
 
   function create(createProperties: CreateProperties): Promise<Tab>;
+  function query(queryInfo: { url?: string | string[] }): Promise<Tab[]>;
 }
 
 declare namespace chrome.scripting {
@@ -64,7 +65,8 @@ declare namespace chrome.scripting {
 
   interface ScriptInjection<Args extends unknown[], Result> {
     target: InjectionTarget;
-    func: (...args: Args) => Result;
+    func?: (...args: Args) => Result;
+    files?: string[];
     args?: Args;
     world?: "ISOLATED" | "MAIN";
   }

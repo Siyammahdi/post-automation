@@ -12,6 +12,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { DribbbleBlockEditor } from "@/components/dribbble-block-editor";
+import { InstallExtensionDialog } from "@/components/install-extension-dialog";
 import {
   FIXED_BLOCKS,
   getPrimaryDescriptionFromBlocks,
@@ -212,7 +213,6 @@ export function PostDetailClient() {
   } | null>(null);
 
   const [copiedPinterest, setCopiedPinterest] = useState(false);
-  const [copiedExtensionsUrl, setCopiedExtensionsUrl] = useState(false);
   const [extensionConnected, setExtensionConnected] = useState(false);
   const [sendingTarget, setSendingTarget] = useState<
     "dribbble" | "pinterest" | null
@@ -559,19 +559,6 @@ export function PostDetailClient() {
 
   const openInstallDialog = () => {
     installDialogRef.current?.showModal();
-  };
-
-  const handleCopyExtensionsUrl = async () => {
-    try {
-      await navigator.clipboard.writeText("chrome://extensions");
-      setCopiedExtensionsUrl(true);
-      window.setTimeout(() => setCopiedExtensionsUrl(false), 2000);
-    } catch {
-      setFeedback({
-        type: "error",
-        message: "Could not copy. Please type chrome://extensions manually.",
-      });
-    }
   };
 
   const openDeleteDialog = () => {
@@ -1419,86 +1406,7 @@ export function PostDetailClient() {
         </div>
       </div>
 
-      {/* Native Modal Dialog: Install Extension */}
-      <dialog
-        ref={installDialogRef}
-        aria-labelledby="install-ext-title"
-        {...({ closedby: "any" } as Record<string, string>)}
-        className="m-auto w-full max-w-md rounded-3xl border border-border bg-surface p-0 text-foreground shadow-2xl"
-      >
-        <div className="space-y-4 p-6">
-          <div className="space-y-1.5">
-            <h1
-              id="install-ext-title"
-              className="text-lg font-bold tracking-[-0.02em] text-foreground"
-            >
-              Install Techwitpro Chrome Extension
-            </h1>
-            <p className="text-sm text-muted">
-              One-time setup, about a minute. The extension auto-fills upload
-              forms for you. It never publishes by itself.
-            </p>
-          </div>
-
-          <a
-            href="/techwitpro-extension.zip"
-            download
-            className="flex w-full items-center justify-center rounded-full bg-foreground px-5 py-2.5 text-sm font-semibold text-surface transition hover:opacity-90"
-          >
-            Download Extension
-          </a>
-
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-foreground/90">
-            <li>
-              Download the zip above and <strong>extract</strong> it. You will
-              get a folder named{" "}
-              <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs">
-                techwitpro-extension
-              </code>
-              .
-            </li>
-            <li>
-              Open a new Chrome tab, paste this address, and press Enter:{" "}
-              <span className="mt-1 flex items-center gap-2">
-                <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs">
-                  chrome://extensions
-                </code>
-                <button
-                  type="button"
-                  onClick={handleCopyExtensionsUrl}
-                  className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground transition hover:bg-surface-subtle"
-                >
-                  {copiedExtensionsUrl ? "Copied!" : "Copy"}
-                </button>
-              </span>
-            </li>
-            <li>
-              Turn on <strong>Developer mode</strong> (switch at the top
-              right).
-            </li>
-            <li>
-              Click <strong>Load unpacked</strong> and select the extracted{" "}
-              <code className="rounded bg-surface-subtle px-1.5 py-0.5 font-mono text-xs">
-                techwitpro-extension
-              </code>{" "}
-              folder.
-            </li>
-            <li>
-              Come back to this page and refresh. You should see{" "}
-              <strong>&ldquo;Extension connected&rdquo;</strong>.
-            </li>
-          </ol>
-
-          <form method="dialog" className="flex justify-end pt-1">
-            <button
-              type="submit"
-              className="rounded-full bg-foreground px-5 py-2 text-sm font-semibold text-surface transition hover:opacity-90"
-            >
-              Got it
-            </button>
-          </form>
-        </div>
-      </dialog>
+      <InstallExtensionDialog dialogRef={installDialogRef} connected={extensionConnected} />
 
       {/* Native Modal Dialog: Delete Confirmation */}
       <dialog

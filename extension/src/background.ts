@@ -2293,6 +2293,33 @@ async function handleDebuggerInsertText(
 
 chrome.runtime.onInstalled.addListener(() => {
   void TechwitproExt.clearExpiredPendingDraft();
+  // Content scripts only run on page load, so a dashboard tab that was
+  // already open during install would not detect the extension until a
+  // manual refresh. Inject the dashboard bridge into open dashboard tabs
+  // so the install guide can auto-detect the connection.
+  void (async () => {
+    try {
+      const tabs = await chrome.tabs.query({
+        url: TechwitproExt.ALLOWED_DASHBOARD_ORIGINS.map(
+          (origin) => `${origin}/*`
+        ),
+      });
+      await Promise.all(
+        tabs
+          .filter((tab) => typeof tab.id === "number")
+          .map((tab) =>
+            chrome.scripting
+              .executeScript({
+                target: { tabId: tab.id as number },
+                files: ["dist/shared.js", "dist/dashboard.js"],
+              })
+              .catch(() => undefined)
+          )
+      );
+    } catch {
+      // Dashboard auto-detect is best-effort; manual refresh still works.
+    }
+  })();
 });
 
 chrome.runtime.onStartup.addListener(() => {

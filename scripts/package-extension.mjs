@@ -12,10 +12,21 @@
 // nest (techwitpro-extension/techwitpro-extension/manifest.json) and
 // Load unpacked on the outer folder fails with "Manifest file is missing".
 //
+// The same files are also emitted loose under
+// public/techwitpro-extension-files/ (with a files.json list) so the
+// dashboard's direct-folder install can fetch and write them into a
+// folder the designer picks, with no zip download or extract step.
+//
 // Run after compiling:  node_modules/.bin/tsc -p extension/tsconfig.json
 // Then:                 npm run package:extension
 import { deflateRawSync } from "node:zlib";
-import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+  mkdirSync,
+  rmSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -92,3 +103,18 @@ writeFileSync(out, zip);
 console.log(
   `Wrote ${out} (${zip.length} bytes, ${files.length} files, manifest.json at zip root)`,
 );
+
+// Loose copy of the same files for the direct-folder install flow.
+const filesDir = join(root, "public", "techwitpro-extension-files");
+rmSync(filesDir, { recursive: true, force: true });
+const relPaths = files.map((rel) => rel.split("\\").join("/"));
+for (const rel of relPaths) {
+  const dest = join(filesDir, rel);
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, readFileSync(join(extDir, rel)));
+}
+writeFileSync(
+  join(filesDir, "files.json"),
+  JSON.stringify({ files: relPaths }, null, 2) + "\n",
+);
+console.log(`Wrote ${filesDir} (${relPaths.length} files + files.json)`);

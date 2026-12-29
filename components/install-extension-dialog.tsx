@@ -19,6 +19,9 @@ const TEXT = {
     folderReady: "Extension folder ready koro",
     folderWriting: "Folder baniye file bosacchi…",
     folderDone: (loc: string) => `Folder ready ✓ ${loc}`,
+    selectThisFolder: "ei folder tai select koro",
+    notThisFolder: "eta na",
+    folderTreeTitle: "Load unpacked e thik ei folder ta select korba:",
     folderCancelled: "Folder select kora hoy ni. Abar button e click kore Downloads folder ta select koro.",
     folderDenied: "Permission deya hoy ni. Abar try kore Chrome er prompt e Allow click koro, naile folder banano jabe na.",
     folderError: "Folder banate problem hoyeche. Abar try koro, na hole niche zip diye korar option ache.",
@@ -46,10 +49,10 @@ const TEXT = {
     markDone: "Hoyeche, porer step",
     stepOf: (a: number, b: number) => `Step ${a} / ${b}`,
     stepsFolder: [
-      { title: "Age extension folder ta ready kori", body: "Nicher button e click korle ekta folder select korar window khulbe. Downloads folder ta select koro, tarpor Chrome permission chaile Allow click koro. Ami Downloads er vitore techwitpro-extension name folder baniye file gula bosiye dibo. Shudhu oi folder tai banabo, onno kichute hat dibo na. Zip download ba extract, kichui lagbe na.", short: "Folder ready koro" },
+      { title: "Age extension folder ta ready kori", body: "Nicher button e click korle ekta folder select korar window khulbe. Downloads folder ta select koro, tarpor Chrome permission chaile Allow click koro. Ami Downloads er vitore techwitpro-extension name folder baniye file gula bosiye dibo. Onno ekta khali folder select korle file gula shei folder ei bosbe. Hoye gele thik kon folder ta select korte hobe, chobi diye dekhiye dibo. Zip download ba extract, kichui lagbe na.", short: "Folder ready koro" },
       { title: "Chrome er extensions page kholo", body: "Age address ta copy koro. Tarpor notun tab khule address bar e paste kore Enter dao. Page ta khulle nicher button e click koro.", short: "Extensions page kholo" },
       { title: "Developer mode on koro", body: "Page er upore dan dike Developer mode switch ta on koro. Chobite jekhane dekhano, thik shekhane.", short: "Developer mode on" },
-      { title: "Load unpacked diye folder select koro", body: "Load unpacked button e click kore Downloads er vitore techwitpro-extension folder ta select koro. Folder er vitore dhuke file select koro na, folder ta select korei Select Folder dao.", short: "Folder select koro" },
+      { title: "Load unpacked diye folder select koro", body: "Load unpacked button e click kore niche chobite dekhano shobuj folder tai select koro. Baire folder ta select korle manifest pabe na. Folder er vitore dhuke file select koro na, folder ta select korei Select Folder dao.", short: "Folder select koro" },
       { title: "Bas, hoye gelo!", body: "Ei page nijei bujhe jabe extension connect hoyeche. Kichu korte hobe na, shudhu ekhane thako.", short: "Connected!" },
     ],
     stepsZip: [
@@ -62,11 +65,11 @@ const TEXT = {
     ],
     faqsFolder: [
       { q: "Allow permission keno chaiche?", a: "Folder baniye file bosanor jonno Chrome tomar permission chay. Allow click korlei ami shudhu techwitpro-extension folder ta baniye file bosabo, onno kono folder e kichu korbo na." },
-      { q: "Vul folder select kore felechi?", a: "Problem nai. Abar prothom step er button e click kore ebar Downloads folder ta select koro. Load unpacked er somoy shei Downloads er vitore techwitpro-extension folder tai select korba." },
-      { q: "“Manifest file is missing” error dekhacche?", a: "Tumi hoyto Downloads folder tai ba folder er vitore arekta folder select korecho. Load unpacked e Downloads er vitore techwitpro-extension folder ta select koro. Tao na hole prothom step ta abar kore folder ta notun kore baniye nao." },
+      { q: "Vul folder select kore felechi?", a: "Problem nai. Abar prothom step er button e click kore ebar Downloads folder ta select koro. Load unpacked er somoy niche chobite dekhano shobuj folder tai select korba, bairer ta na." },
+      { q: "“Manifest file is missing” error dekhacche?", a: "Tumi hoyto bairer folder ta select korecho, manifest ache tar vitore folder e. Load unpacked e abar giye chobite dekhano shobuj folder tai select koro. Tao na hole prothom step ta abar kore folder ta notun kore baniye nao." },
       { q: "Developer mode switch khuje pacchi na?", a: "chrome://extensions page er ekdom upore dan dike switch ta ache. Na dekhle Chrome window ta boro (maximize) kore dekho." },
       { q: "Install korechi, kintu connected dekhacche na?", a: "chrome://extensions page e Techwitpro extension ta on (blue switch) ache kina dekho. Tarpor ei page ta ekbar refresh dao." },
-      { q: "Extension update kivabe korbo?", a: "Abar prothom step er button e click kore Downloads select koro, file gula nijei notun hoye jabe. Tarpor chrome://extensions page e extension er reload icon e click koro." },
+      { q: "Extension update kivabe korbo?", a: "Abar prothom step er button e click kore ager folder tai select koro, file gula nijei notun hoye jabe. Tarpor chrome://extensions page e extension er reload icon e click koro." },
     ],
     faqsZip: [
       { q: "Extract All option khuje pacchi na?", a: "Zip file tar upor right-click koro. Windows 11 e prothome “Show more options” e click korte hote pare, tarpor “Extract All...” paba." },
@@ -83,6 +86,9 @@ const TEXT = {
     folderReady: "Prepare the extension folder",
     folderWriting: "Creating the folder and placing files…",
     folderDone: (loc: string) => `Folder ready ✓ ${loc}`,
+    selectThisFolder: "select this folder",
+    notThisFolder: "not this one",
+    folderTreeTitle: "At Load unpacked, select exactly this folder:",
     folderCancelled: "No folder was selected. Click the button again and select the Downloads folder.",
     folderDenied: "Permission was not given. Try again and click Allow on Chrome's prompt, otherwise the folder cannot be created.",
     folderError: "Something went wrong creating the folder. Try again, or use the zip option below.",
@@ -110,10 +116,10 @@ const TEXT = {
     markDone: "Done, next step",
     stepOf: (a: number, b: number) => `Step ${a} / ${b}`,
     stepsFolder: [
-      { title: "First, let's prepare the extension folder", body: "Click the button below and a folder picker will open. Select the Downloads folder, then click Allow if Chrome asks for permission. I'll create a folder named techwitpro-extension inside Downloads and place the files there. Only that folder, nothing else is touched. No zip download, no extracting.", short: "Prepare the folder" },
+      { title: "First, let's prepare the extension folder", body: "Click the button below and a folder picker will open. Select the Downloads folder, then click Allow if Chrome asks for permission. I'll create a folder named techwitpro-extension inside Downloads and place the files there. If you pick another empty folder, the files go directly into it. Either way I'll show you a picture of exactly which folder to select. No zip download, no extracting.", short: "Prepare the folder" },
       { title: "Open Chrome's extensions page", body: "First copy the address. Then open a new tab, paste it in the address bar, and press Enter. When the page opens, click the button below.", short: "Open extensions page" },
       { title: "Turn on Developer mode", body: "Turn on the Developer mode switch at the top right, exactly where the picture shows.", short: "Developer mode on" },
-      { title: "Click Load unpacked, select the folder", body: "Click Load unpacked and select the techwitpro-extension folder inside Downloads. Select the folder itself, not a file inside it.", short: "Select the folder" },
+      { title: "Click Load unpacked, select the folder", body: "Click Load unpacked and select the green folder shown in the picture below. Selecting the outer folder will not find the manifest. Select the folder itself, not a file inside it.", short: "Select the folder" },
       { title: "That's it!", body: "This page detects the extension by itself. Just stay here, nothing else to do.", short: "Connected!" },
     ],
     stepsZip: [
@@ -126,11 +132,11 @@ const TEXT = {
     ],
     faqsFolder: [
       { q: "Why is it asking for Allow permission?", a: "Chrome asks your permission before a site can create a folder and place files. Clicking Allow only lets me create the techwitpro-extension folder and put its files there, nothing else." },
-      { q: "I selected the wrong folder?", a: "No problem. Click the first step's button again and select Downloads this time. At Load unpacked, select the techwitpro-extension folder inside Downloads." },
-      { q: "“Manifest file is missing” error?", a: "You may have selected Downloads itself, or a folder inside the folder. At Load unpacked, select the techwitpro-extension folder inside Downloads. If it still fails, redo the first step to recreate the folder." },
+      { q: "I selected the wrong folder?", a: "No problem. Click the first step's button again and select Downloads this time. At Load unpacked, select the green folder in the picture, not the outer one." },
+      { q: "“Manifest file is missing” error?", a: "You probably selected the outer folder; the manifest is in the folder inside it. Go back to Load unpacked and select the green folder in the picture. If it still fails, redo the first step to recreate the folder." },
       { q: "Can't find the Developer mode switch?", a: "It is at the very top right of chrome://extensions. Maximize the Chrome window if you don't see it." },
       { q: "Installed, but it doesn't say connected?", a: "Check the Techwitpro extension is switched on at chrome://extensions, then refresh this page once." },
-      { q: "How do I update the extension?", a: "Click the first step's button again and select Downloads; the files update themselves. Then click the reload icon at chrome://extensions." },
+      { q: "How do I update the extension?", a: "Click the first step's button again and select the same folder as before; the files update themselves. Then click the reload icon at chrome://extensions." },
     ],
     faqsZip: [
       { q: "Can't find Extract All?", a: "Right-click the zip file. On Windows 11 you may need “Show more options” first, then “Extract All...”." },
@@ -247,6 +253,52 @@ function Illustration({ kind }: { kind: StepKind }) {
   );
 }
 
+function FolderTree({
+  parts,
+  title,
+  selectLabel,
+  notLabel,
+}: {
+  parts: string[];
+  title: string;
+  selectLabel: string;
+  notLabel: string;
+}) {
+  if (parts.length === 0) return null;
+  return (
+    <div className="mt-4 max-w-lg animate-[assistFade_.45s_ease] rounded-3xl border border-border/80 bg-surface/80 p-4 shadow-sm">
+      <p className="text-[13px] font-extrabold text-muted">{title}</p>
+      <div className="mt-2.5 space-y-1.5">
+        {parts.map((part, i) => {
+          const isTarget = i === parts.length - 1;
+          return (
+            <div
+              key={`${part}-${i}`}
+              style={{ marginLeft: `${i * 26}px` }}
+              className={`flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2.5 font-mono text-sm font-bold ${
+                isTarget
+                  ? "bg-emerald-500/12 text-emerald-700 ring-2 ring-emerald-500/50"
+                  : "bg-surface-subtle/80 text-muted"
+              }`}
+            >
+              <span>{i > 0 ? "└ 📁" : "📁"} {part}</span>
+              {isTarget ? (
+                <span className="rounded-full bg-emerald-500 px-2.5 py-0.5 font-sans text-[11px] font-extrabold text-white">
+                  ✓ {selectLabel}
+                </span>
+              ) : (
+                <span className="rounded-full bg-red-500/10 px-2.5 py-0.5 font-sans text-[11px] font-extrabold text-red-500">
+                  ✕ {notLabel}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function InstallExtensionDialog({
   dialogRef,
   connected,
@@ -269,6 +321,7 @@ export function InstallExtensionDialog({
   const [copyError, setCopyError] = useState(false);
   const [folderState, setFolderState] = useState<FolderState>("idle");
   const [folderLocation, setFolderLocation] = useState("");
+  const [folderPathParts, setFolderPathParts] = useState<string[]>([]);
   const wasConnectedRef = useRef(connected);
   const t = TEXT[lang];
   const steps = mode === "folder" ? t.stepsFolder : t.stepsZip;
@@ -319,6 +372,7 @@ export function InstallExtensionDialog({
     setCopyError(false);
     setFolderState("idle");
     setFolderLocation("");
+    setFolderPathParts([]);
   };
 
   const handleFolder = async () => {
@@ -326,8 +380,9 @@ export function InstallExtensionDialog({
     try {
       const picked = await pickInstallFolder();
       const files = await fetchExtensionFiles();
-      const { location } = await writeExtensionFolder(picked, files);
+      const { location, pathParts } = await writeExtensionFolder(picked, files);
       setFolderLocation(location);
+      setFolderPathParts(pathParts);
       setFolderState("done");
       window.setTimeout(() => complete(0), 1400);
     } catch (err) {
@@ -423,10 +478,13 @@ export function InstallExtensionDialog({
                 <Illustration kind={kind} />
                 <h2 className="mt-6 text-xl font-extrabold tracking-[-0.01em]">{steps[active].title}</h2>
                 <p className="mt-1.5 max-w-lg text-[15px] leading-relaxed text-muted">{steps[active].body}</p>
-                {kind === "load" && folderLocation && (
-                  <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-4 py-2 font-mono text-[13px] font-bold text-emerald-600">
-                    📁 {folderLocation}
-                  </p>
+                {kind === "load" && mode === "folder" && (
+                  <FolderTree
+                    parts={folderPathParts}
+                    title={t.folderTreeTitle}
+                    selectLabel={t.selectThisFolder}
+                    notLabel={t.notThisFolder}
+                  />
                 )}
 
                 <div className="mt-6">
@@ -446,6 +504,14 @@ export function InstallExtensionDialog({
                           {t.useZip}
                         </button>
                       </div>
+                      {folderState === "done" && (
+                        <FolderTree
+                          parts={folderPathParts}
+                          title={t.folderTreeTitle}
+                          selectLabel={t.selectThisFolder}
+                          notLabel={t.notThisFolder}
+                        />
+                      )}
                       {(folderState === "cancelled" || folderState === "denied" || folderState === "error") && (
                         <p className="max-w-lg animate-[assistFade_.4s_ease] rounded-2xl bg-amber-400/10 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-700">
                           {folderState === "cancelled" ? t.folderCancelled : folderState === "denied" ? t.folderDenied : t.folderError}

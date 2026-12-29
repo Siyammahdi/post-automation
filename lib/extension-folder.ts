@@ -1,12 +1,23 @@
 // Direct-folder extension install via the File System Access API.
 //
 // The designer picks a folder (the picker starts in Downloads) and grants
-// write permission; the dashboard then creates a `techwitpro-extension`
-// folder inside it and writes the extension files there, so there is no
-// zip to download and nothing to extract. Running it again overwrites the
-// same files, which is also how updates work.
+// write permission; the dashboard writes the extension files there, so
+// there is no zip to download and nothing to extract. Running it again
+// overwrites the same files, which is also how updates work.
 //
-// Only that one folder is created/written. The structural handle types
+// Target selection avoids the outer/inner folder confusion that caused
+// "Manifest file is missing" when someone picked e.g. Documents\extension
+// and then selected that outer folder in Load unpacked:
+//   - picked folder is `techwitpro-extension`      -> write into it
+//   - picked folder already holds our manifest     -> write into it (update)
+//   - picked folder is empty (a dedicated folder)  -> write into it, so
+//     the folder they picked IS the folder to load
+//   - well-known parent (Downloads/Documents/Desktop) or any other
+//     non-empty folder -> create `techwitpro-extension` inside it, never
+//     scatter files into an unrelated folder
+// The returned pathParts describe exactly which folder to select.
+//
+// The structural handle types
 // below mirror the File System Access API (Chrome/Edge desktop) without
 // depending on DOM lib declarations that may not include them yet.
 
@@ -38,6 +49,7 @@ export interface DirectoryHandleLike {
     name: string,
     options?: { create?: boolean },
   ): Promise<FileHandleLike>;
+  values?(): AsyncIterable<{ kind: string; name: string }>;
   queryPermission?(options: { mode: "readwrite" }): Promise<string>;
   requestPermission?(options: { mode: "readwrite" }): Promise<string>;
 }
@@ -81,23 +93,95 @@ export async function pickInstallFolder(): Promise<DirectoryHandleLike> {
   return handle;
 }
 
+const WELL_KNOWN_PARENTS = new Set(["downloads", "documents", "desktop"]);
+
 /**
- * Writes every extension file into `<picked>/techwitpro-extension/`,
+ * Parses and validates manifest.json content. Throws on anything that is
+ * not our extension manifest (e.g. an HTML error page served with 200),
+ * so invalid content can never be written or reported as success.
+ */
+export function validateManifest(text: string): { name: string; version: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("manifest.json is not valid JSON");
+  }
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error("manifest.json is not an object");
+  }
+  const m = parsed as Record<string, unknown>;
+  if (
+    m.manifest_version !== 3 ||
+    typeof m.name !== "string" ||
+    m.name.trim() === "" ||
+    typeof m.version !== "string" ||
+    m.version.trim() === ""
+  ) {
+    throw new Error("manifest.json is missing manifest_version/name/version");
+  }
+  return { name: m.name, version: m.version };
+}
+
+async function pickedFolderIsEmpty(picked: DirectoryHandleLike): Promise<boolean> {
+  if (!picked.values) return false;
+  for await (const _entry of picked.values()) {
+    return false;
+  }
+  return true;
+}
+
+async function pickedFolderHasOurManifest(
+  picked: DirectoryHandleLike,
+): Promise<boolean> {
+  try {
+    const handle = await picked.getFileHandle("manifest.json");
+    const { name } = validateManifest(await (await handle.getFile()).text());
+    return name.toLowerCase().includes("techwitpro");
+  } catch {
+    return false;
+  }
+}
+
+export interface WriteResult {
+  /** Human-readable location, e.g. "Downloads / techwitpro-extension". */
+  location: string;
+  /** Folder names from the picked folder down to the loadable folder. */
+  pathParts: string[];
+  /** True when a techwitpro-extension subfolder was created inside. */
+  nested: boolean;
+  written: number;
+}
+
+/**
+ * Writes every extension file into the loadable extension folder,
  * creating subfolders (e.g. dist/) and overwriting existing files.
- * If the picked folder is already named `techwitpro-extension`, files go
- * directly into it so the folder never nests inside itself.
- * Verifies manifest.json landed at the folder root before returning.
+ * Validates the manifest before writing anything, then verifies the
+ * written manifest at the target folder root before returning.
  */
 export async function writeExtensionFolder(
   picked: DirectoryHandleLike,
   files: ExtensionFile[],
-): Promise<{ location: string; written: number }> {
-  const target =
-    picked.name === EXTENSION_FOLDER_NAME
-      ? picked
-      : await picked.getDirectoryHandle(EXTENSION_FOLDER_NAME, {
-          create: true,
-        });
+): Promise<WriteResult> {
+  // Integrity first: never write a bad manifest, never mind succeed.
+  const manifestFile = files.find((f) => f.path === "manifest.json");
+  if (!manifestFile) throw new Error("manifest.json missing from file list");
+  validateManifest(await manifestFile.data.text());
+  for (const file of files) {
+    if (file.data.size === 0) throw new Error(`${file.path} is empty`);
+    if (file.path.split("/").some((part) => part === ".." || part === "")) {
+      throw new Error(`Unsafe file path: ${file.path}`);
+    }
+  }
+
+  const direct =
+    picked.name === EXTENSION_FOLDER_NAME ||
+    (!WELL_KNOWN_PARENTS.has(picked.name.toLowerCase()) &&
+      ((await pickedFolderHasOurManifest(picked)) ||
+        (await pickedFolderIsEmpty(picked))));
+  const target = direct
+    ? picked
+    : await picked.getDirectoryHandle(EXTENSION_FOLDER_NAME, { create: true });
 
   for (const file of files) {
     const parts = file.path.split("/").filter(Boolean);
@@ -113,24 +197,20 @@ export async function writeExtensionFolder(
     await writable.close();
   }
 
-  // Verify the one file Load unpacked cannot do without.
+  // Verify the one file Load unpacked cannot do without, at the root of
+  // the exact folder the designer will be told to select.
   const manifestHandle = await target.getFileHandle("manifest.json");
   const manifest = await manifestHandle.getFile();
-  const parsed: unknown = JSON.parse(await manifest.text());
-  if (
-    !parsed ||
-    typeof parsed !== "object" ||
-    !("name" in parsed) ||
-    manifest.size === 0
-  ) {
-    throw new Error("manifest.json verification failed");
-  }
+  if (manifest.size === 0) throw new Error("manifest.json verification failed");
+  validateManifest(await manifest.text());
 
+  const pathParts = direct
+    ? [picked.name]
+    : [picked.name, EXTENSION_FOLDER_NAME];
   return {
-    location:
-      picked.name === EXTENSION_FOLDER_NAME
-        ? EXTENSION_FOLDER_NAME
-        : `${picked.name} / ${EXTENSION_FOLDER_NAME}`,
+    location: pathParts.join(" / "),
+    pathParts,
+    nested: !direct,
     written: files.length,
   };
 }
@@ -158,8 +238,14 @@ export async function fetchExtensionFiles(): Promise<ExtensionFile[]> {
     if (!res.ok) throw new Error(`${path} ${res.status}`);
     files.push({ path, data: await res.blob() });
   }
-  if (!files.some((f) => f.path === "manifest.json")) {
+  const manifest = files.find((f) => f.path === "manifest.json");
+  if (!manifest) {
     throw new Error("manifest.json missing from file list");
+  }
+  // A 200 HTML error page must fail here, before anything is written.
+  validateManifest(await manifest.data.text());
+  for (const file of files) {
+    if (file.data.size === 0) throw new Error(`${file.path} is empty`);
   }
   return files;
 }

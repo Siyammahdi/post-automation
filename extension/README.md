@@ -40,7 +40,10 @@ Access API to write the extension folder directly, no zip or extract:
    folder in the picker, and click **Allow** on Chrome's permission
    prompt. The dashboard creates `Downloads/techwitpro-extension/`
    with all extension files (re-running overwrites, so this is also
-   how updates work).
+   how updates work). Picking an empty dedicated folder instead writes
+   directly into that folder; either way the dialog shows a folder tree
+   marking exactly which folder to select at Load unpacked (the inner
+   `techwitpro-extension`, not its parent).
 2. Open `chrome://extensions` in a new tab.
 3. Toggle **Developer mode** ON (top-right corner).
 4. Click **Load unpacked** and select `Downloads/techwitpro-extension`.

@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated extension package (built by npm run build)
+/public/techwitpro-extension.zip

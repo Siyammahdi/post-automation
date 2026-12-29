@@ -1,15 +1,21 @@
 {
   "manifest_version": 3,
   "name": "Techwitpro Design Publisher Helper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Auto-fills Dribbble and Pinterest upload forms from approved Techwitpro drafts. Never auto-publishes.",
-  "permissions": ["storage", "tabs", "scripting", "debugger"],
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "debugger"
+  ],
   "host_permissions": [
     "https://dribbble.com/*",
     "https://pinterest.com/*",
     "https://www.pinterest.com/*",
     "http://localhost:3000/*",
-    "https://publisher.techwitpro.com/*"
+    "https://publisher.techwitpro.com/*",
+    "https://twp-publisher.vercel.app/*"
   ],
   "background": {
     "service_worker": "dist/background.js"
@@ -22,9 +28,13 @@
     {
       "matches": [
         "http://localhost:3000/*",
-        "https://publisher.techwitpro.com/*"
+        "https://publisher.techwitpro.com/*",
+        "https://twp-publisher.vercel.app/*"
       ],
-      "js": ["dist/shared.js", "dist/dashboard.js"],
+      "js": [
+        "dist/shared.js",
+        "dist/dashboard.js"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -32,7 +42,10 @@
         "https://dribbble.com/uploads/new*",
         "https://dribbble.com/uploads/*"
       ],
-      "js": ["dist/shared.js", "dist/dribbble.js"],
+      "js": [
+        "dist/shared.js",
+        "dist/dribbble.js"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -42,7 +55,10 @@
         "https://pinterest.com/pin-creation-tool*",
         "https://pinterest.com/pin-builder*"
       ],
-      "js": ["dist/shared.js", "dist/pinterest.js"],
+      "js": [
+        "dist/shared.js",
+        "dist/pinterest.js"
+      ],
       "run_at": "document_idle"
     }
   ]

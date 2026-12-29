@@ -3,6 +3,7 @@
     const ALLOWED_DASHBOARD_ORIGINS = [
         "http://localhost:3000",
         "https://publisher.techwitpro.com",
+        "https://twp-publisher.vercel.app",
     ];
     const STORAGE_KEYS = {
         pendingDraft: "techwitpro_pending_draft",

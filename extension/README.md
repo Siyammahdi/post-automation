@@ -7,13 +7,13 @@ Plain TypeScript Manifest V3 extension that auto-fills **Dribbble** (flexible or
 ## Permissions & Security
 
 - **Permissions**: `storage`, `tabs`
-- **Host permissions**: `dribbble.com`, `pinterest.com`, `www.pinterest.com`, `http://localhost:3000`, and `https://publisher.techwitpro.com` (update this placeholder to your production dashboard origin before shipping).
+- **Host permissions**: `dribbble.com`, `pinterest.com`, `www.pinterest.com`, `http://localhost:3000`, `https://publisher.techwitpro.com`, and `https://twp-publisher.vercel.app`.
 - **Origin validation**: `dashboard.ts` and `background.ts` only accept messages from origins in `ALLOWED_DASHBOARD_ORIGINS` (`extension/src/shared.ts`).
 - **Draft TTL**: Pending drafts expire after **30 minutes** and are cleared immediately after an autofill attempt completes.
 
 ### Updating your production dashboard origin
 
-Replace `https://publisher.techwitpro.com` in both:
+Add/replace the dashboard origin in both:
 
 1. `extension/manifest.json` (`host_permissions` and `content_scripts[0].matches`)
 2. `extension/src/shared.ts` (`ALLOWED_DASHBOARD_ORIGINS`)
@@ -30,14 +30,31 @@ From the repository root (`post-dashboard/`):
 
 Compiled classic JS files are emitted to `extension/dist/`.
 
-## Load Unpacked Install Steps (Chrome)
+## Install Steps for the Designer (no terminal)
 
-1. Compile the TypeScript sources using the command above.
-2. Open Chrome and navigate to `chrome://extensions`.
+The dashboard serves a ready-made zip at `/techwitpro-extension.zip`.
+The zip is generated during `npm run build` (not committed to git), so it
+always matches the deployed extension code. The install dialog in the
+dashboard walks the designer through it:
+
+1. Click **Download Extension** in the dashboard and extract the zip.
+2. Open `chrome://extensions` in a new tab.
 3. Toggle **Developer mode** ON (top-right corner).
-4. Click **Load unpacked**.
-5. Select the `extension/` folder inside this repository (`f:\Post Automation\post-dashboard\extension`).
-6. Confirm **Techwitpro Design Publisher Helper** appears and is enabled.
+4. Click **Load unpacked** and select the extracted `techwitpro-extension` folder.
+5. Refresh the dashboard and confirm **Extension connected**.
+
+### Rebuilding the zip after extension changes
+
+```powershell
+.\node_modules\.bin\tsc.cmd -p extension/tsconfig.json
+npm run package:extension
+```
+
+This regenerates `public/techwitpro-extension.zip` (pure Node, no extra
+dependencies; the zip is gitignored and also rebuilt on every deploy).
+Bump `version` in `extension/manifest.json` when the extension changes.
+Designers update by downloading the new zip,
+extracting over the old folder, and clicking reload on `chrome://extensions`.
 
 ## How to Test
 

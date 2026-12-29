@@ -158,6 +158,7 @@ declare var TechwitproExt: TechwitproExtAPI;
   const ALLOWED_DASHBOARD_ORIGINS = [
     "http://localhost:3000",
     "https://publisher.techwitpro.com",
+    "https://twp-publisher.vercel.app",
   ] as const;
 
   const STORAGE_KEYS = {

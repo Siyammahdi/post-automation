@@ -25,9 +25,8 @@ const TEXT = {
     downloaded: "Download hoyeche ✓",
     extractDone: "Extract korechi, porer step",
     pageOpened: "Page khuleche, porer step",
-    copyBackup: "Menu khuje na pele address copy koro",
     copy: "Copy koro",
-    copied: "Copied ✓",
+    copied: "Copied ✓ Ekhon Ctrl+T chap dao",
     copyFail: "Copy hoy ni. Type koro: chrome://extensions",
     pasteSteps: [
       { key: "Ctrl + T", label: "Notun tab" },
@@ -45,7 +44,8 @@ const TEXT = {
     updateLines: [
       "Downloads e zip ta extract koro.",
       "File replace chaile Replace / Replace all click koro.",
-      "Chrome er ⋮ menu → Extensions → Manage extensions kholo.",
+      "chrome://extensions copy koro.",
+      "Ctrl+T, Ctrl+V, Enter chap dao.",
       "Techwitpro card er reload ⟳ icon e click koro.",
     ],
     done: "Done",
@@ -73,9 +73,10 @@ const TEXT = {
         title: "Extensions page kholo",
         short: "Extensions page",
         lines: [
-          "Chrome er upore dan dike ⋮ menu te click koro.",
-          "Extensions e click koro.",
-          "Manage extensions e click koro.",
+          "Nicher Copy button e click koro.",
+          "Ctrl+T chap dao, notun tab khulbe.",
+          "Ctrl+V chap dao, address boshe jabe.",
+          "Enter chap dao.",
         ],
       },
       {
@@ -110,7 +111,7 @@ const TEXT = {
       },
       {
         q: "Connected dekhacche na?",
-        a: "Manage extensions page e Techwitpro extension on ache kina dekho. Tarpor ei page refresh dao.",
+        a: "Extensions page e Techwitpro extension on ache kina dekho. Tarpor ei page refresh dao.",
       },
     ],
   },
@@ -121,9 +122,8 @@ const TEXT = {
     downloaded: "Downloaded ✓",
     extractDone: "Extracted, next step",
     pageOpened: "Page is open, next step",
-    copyBackup: "Can't find the menu? Copy the address",
     copy: "Copy",
-    copied: "Copied ✓",
+    copied: "Copied ✓ Now press Ctrl+T",
     copyFail: "Could not copy. Type: chrome://extensions",
     pasteSteps: [
       { key: "Ctrl + T", label: "New tab" },
@@ -141,7 +141,8 @@ const TEXT = {
     updateLines: [
       "Extract the zip in Downloads.",
       "If asked to replace files, click Replace / Replace all.",
-      "Open Chrome's ⋮ menu → Extensions → Manage extensions.",
+      "Copy chrome://extensions.",
+      "Press Ctrl+T, Ctrl+V, Enter.",
       "Click the reload ⟳ icon on the Techwitpro card.",
     ],
     done: "Done",
@@ -169,9 +170,10 @@ const TEXT = {
         title: "Open the extensions page",
         short: "Extensions page",
         lines: [
-          "Click the ⋮ menu at Chrome's top right.",
-          "Click Extensions.",
-          "Click Manage extensions.",
+          "Click the Copy button below.",
+          "Press Ctrl+T, a new tab opens.",
+          "Press Ctrl+V, the address appears.",
+          "Press Enter.",
         ],
       },
       {
@@ -206,7 +208,7 @@ const TEXT = {
       },
       {
         q: "It doesn't say connected?",
-        a: "Check the Techwitpro extension is on at Manage extensions. Then refresh this page.",
+        a: "Check the Techwitpro extension is on at the extensions page. Then refresh this page.",
       },
     ],
   },
@@ -287,27 +289,27 @@ function Illustration({ kind }: { kind: StepKind }) {
 
       {kind === "extensions" && (
         <>
-          {/* Chrome toolbar with ⋮ highlighted */}
-          <rect x="86" y="12" width="190" height="20" rx="10" className="fill-surface stroke-border" strokeWidth="1" />
-          <circle cx="296" cy="16" r="2.2" className="fill-foreground" />
-          <circle cx="296" cy="22" r="2.2" className="fill-foreground" />
-          <circle cx="296" cy="28" r="2.2" className="fill-foreground" />
-          <rect x="284" y="6" width="24" height="32" rx="8" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2.5" strokeDasharray="5 4" />
-          {/* Dropdown: Extensions, then Manage extensions highlighted */}
-          <g className="animate-[assistFade_.6s_ease]">
-            <rect x="168" y="44" width="136" height="118" rx="12" className="fill-surface stroke-border" strokeWidth="1" />
-            <rect x="178" y="54" width="116" height="20" rx="6" className="fill-surface-subtle" />
-            <text x="188" y="68" fontSize="11.5" className="fill-muted font-semibold">New tab</text>
-            <rect x="178" y="80" width="116" height="24" rx="7" className="fill-accent-soft" />
-            <text x="188" y="96" fontSize="12" className="fill-accent-strong font-bold">Extensions</text>
-            <text x="284" y="96" fontSize="12" className="fill-accent-strong font-bold">›</text>
-            <rect x="178" y="110" width="116" height="24" rx="7" className="fill-accent" />
-            <text x="188" y="126" fontSize="11.5" className="fill-white font-bold">Manage extensions</text>
-            <rect x="175" y="107" width="122" height="30" rx="9" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
-            <rect x="178" y="140" width="84" height="14" rx="5" className="fill-surface-subtle" />
-          </g>
-          <rect x="36" y="64" width="104" height="28" rx="8" className="fill-surface-subtle/80" />
-          <rect x="36" y="104" width="104" height="28" rx="8" className="fill-surface-subtle/80" />
+          {/* Address bar with chrome://extensions highlighted */}
+          <rect x="80" y="12" width="200" height="20" rx="10" className="fill-surface stroke-border" strokeWidth="1" />
+          <text x="94" y="26" fontSize="11.5" className="fill-foreground font-bold font-mono">chrome://extensions</text>
+          <rect x="76" y="8" width="208" height="28" rx="12" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2.5" strokeDasharray="5 4" />
+          {/* Keycaps in sequence: Ctrl+T, Ctrl+V, Enter */}
+          {[
+            { x: 30, key: "Ctrl + T", label: "New tab" },
+            { x: 124, key: "Ctrl + V", label: "Paste" },
+            { x: 218, key: "Enter", label: "Enter" },
+          ].map((k, i) => (
+            <g key={k.key} className="animate-[assistFade_.6s_ease]" style={{ animationDelay: `${i * 0.18}s` }}>
+              <rect x={k.x} y="72" width="72" height="52" rx="14" className="fill-surface stroke-border" strokeWidth="1" />
+              <rect x={k.x + 8} y="84" width="56" height="24" rx="8" className="fill-accent-soft" />
+              <text x={k.x + 36} y="100" textAnchor="middle" fontSize="11.5" className="fill-accent-strong font-extrabold">{k.key}</text>
+              <text x={k.x + 36} y="140" textAnchor="middle" fontSize="10.5" className="fill-muted font-semibold">{k.label}</text>
+              <rect x={k.x + 4} y="80" width="64" height="32" rx="10" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
+            </g>
+          ))}
+          {[106, 200].map((x) => (
+            <path key={x} d={`M${x} 96 h10 m0 0 l-4 -4 m4 4 l-4 4`} className="stroke-accent" strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          ))}
         </>
       )}
 
@@ -367,7 +369,6 @@ export function InstallExtensionDialog({
   const [done, setDone] = useState<boolean[]>(Array(6).fill(false));
   const [active, setActive] = useState(0);
   const [downloaded, setDownloaded] = useState(false);
-  const [showCopyBackup, setShowCopyBackup] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
@@ -416,7 +417,6 @@ export function InstallExtensionDialog({
     setDone(Array(6).fill(false));
     setActive(0);
     setDownloaded(false);
-    setShowCopyBackup(false);
     setCopied(false);
     setCopyError(false);
   };
@@ -435,7 +435,6 @@ export function InstallExtensionDialog({
     "rounded-full bg-accent px-7 py-3.5 text-[15px] font-bold text-white shadow-md shadow-accent/25 transition hover:bg-accent-strong active:scale-[0.98] disabled:cursor-wait disabled:opacity-70";
   const confirmBtn =
     "rounded-full bg-emerald-500 px-7 py-3.5 text-[15px] font-bold text-white shadow-md shadow-emerald-500/25 transition hover:bg-emerald-600 active:scale-[0.98] animate-[assistFade_.4s_ease]";
-  const quietLink = "text-[13px] font-bold text-muted underline-offset-4 transition hover:text-accent hover:underline";
 
   return (
     <dialog
@@ -488,6 +487,14 @@ export function InstallExtensionDialog({
               </a>
             </div>
             {downloaded && (
+              <>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <code className="rounded-2xl border border-border/80 bg-surface-subtle px-5 py-3.5 font-mono text-base font-bold">chrome://extensions</code>
+                <button type="button" onClick={handleCopy} className={copied ? confirmBtn : primaryBtn}>
+                  {copied ? t.copied : `📋 ${t.copy}`}
+                </button>
+                {copyError && <span className="text-sm font-semibold text-red-500">{t.copyFail}</span>}
+              </div>
               <ol className="mx-auto mt-6 max-w-md space-y-2 text-left">
                 {t.updateLines.map((line, i) => (
                   <li key={line} className="flex items-start gap-2.5 text-[15px] font-semibold">
@@ -496,6 +503,7 @@ export function InstallExtensionDialog({
                   </li>
                 ))}
               </ol>
+              </>
             )}
           </div>
         ) : (
@@ -562,39 +570,29 @@ export function InstallExtensionDialog({
 
                   {kind === "extensions" && (
                     <div className="space-y-5">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <code className="rounded-2xl border border-border/80 bg-surface-subtle px-5 py-4 font-mono text-lg font-bold">chrome://extensions</code>
+                        <button type="button" onClick={handleCopy} className={copied ? confirmBtn : primaryBtn}>
+                          {copied ? t.copied : `📋 ${t.copy}`}
+                        </button>
+                        {copyError && <span className="text-sm font-semibold text-red-500">{t.copyFail}</span>}
+                      </div>
+                      {copied && (
+                        <ol className="flex flex-wrap items-stretch gap-2.5">
+                          {t.pasteSteps.map((s, i) => (
+                            <li key={s.key} className="flex items-center gap-2.5">
+                              <div className="rounded-2xl border border-border/80 bg-surface px-4 py-3 text-center shadow-sm animate-[assistFade_.45s_ease]" style={{ animationDelay: `${i * 0.15}s` }}>
+                                <kbd className="rounded-lg bg-surface-subtle px-2.5 py-1 font-mono text-[13px] font-bold">{s.key}</kbd>
+                                <p className="mt-1.5 text-[13px] font-semibold text-muted">{s.label}</p>
+                              </div>
+                              {i < t.pasteSteps.length - 1 && <span className="text-muted">→</span>}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
                       <button type="button" onClick={() => complete(active)} className={confirmBtn}>
                         {t.pageOpened} →
                       </button>
-                      <div>
-                        {!showCopyBackup ? (
-                          <button type="button" onClick={() => setShowCopyBackup(true)} className={quietLink}>
-                            {t.copyBackup}
-                          </button>
-                        ) : (
-                          <div className="animate-[assistFade_.4s_ease] space-y-4">
-                            <div className="flex flex-wrap items-center gap-3">
-                              <code className="rounded-xl bg-surface-subtle px-4 py-3 font-mono text-[15px] font-semibold">chrome://extensions</code>
-                              <button type="button" onClick={handleCopy} className={copied ? confirmBtn : primaryBtn}>
-                                {copied ? t.copied : t.copy}
-                              </button>
-                              {copyError && <span className="text-sm font-semibold text-red-500">{t.copyFail}</span>}
-                            </div>
-                            {copied && (
-                              <ol className="flex flex-wrap items-stretch gap-2.5">
-                                {t.pasteSteps.map((s, i) => (
-                                  <li key={s.key} className="flex items-center gap-2.5">
-                                    <div className="rounded-2xl border border-border/80 bg-surface px-4 py-3 text-center shadow-sm animate-[assistFade_.45s_ease]" style={{ animationDelay: `${i * 0.15}s` }}>
-                                      <kbd className="rounded-lg bg-surface-subtle px-2.5 py-1 font-mono text-[13px] font-bold">{s.key}</kbd>
-                                      <p className="mt-1.5 text-[13px] font-semibold text-muted">{s.label}</p>
-                                    </div>
-                                    {i < t.pasteSteps.length - 1 && <span className="text-muted">→</span>}
-                                  </li>
-                                ))}
-                              </ol>
-                            )}
-                          </div>
-                        )}
-                      </div>
                     </div>
                   )}
 

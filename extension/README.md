@@ -42,7 +42,8 @@ plain zip download flow, zero choices:
    zip selected). Right-click the zip (do not double-click), click
    **Extract All**, then **Extract**. This creates
    `Downloads/techwitpro-extension` with `manifest.json` at its root.
-3. Chrome **⋮ menu → Extensions → Manage extensions**.
+3. Click **Copy** in the dialog to copy `chrome://extensions`, then
+   press **Ctrl+T**, **Ctrl+V**, **Enter**.
 4. Toggle **Developer mode** ON (top-right corner).
 5. Click **Load unpacked** and select the
    `Downloads/techwitpro-extension` folder (the folder, not the zip).
@@ -57,8 +58,9 @@ itself, so wrapping would nest folders and Load unpacked would fail
 with "Manifest file is missing".
 
 Updates: download the new zip, extract it in Downloads replacing the
-old folder's files (**Replace / Replace all** if asked), then click
-the reload ⟳ icon on the Techwitpro card at Manage extensions.
+old folder's files (**Replace / Replace all** if asked), copy
+`chrome://extensions` again (**Ctrl+T**, **Ctrl+V**, **Enter**), then
+click the reload ⟳ icon on the Techwitpro card.
 
 ### Rebuilding the zip after extension changes
 

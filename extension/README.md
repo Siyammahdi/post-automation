@@ -32,55 +32,45 @@ Compiled classic JS files are emitted to `extension/dist/`.
 
 ## Install Steps for the Designer (no terminal)
 
-The install dialog in the dashboard walks the designer through it.
-One folder, no choices. Chrome refuses to pick Downloads itself
-("contains system files"), so she creates a new folder inside
-Downloads and selects it; that folder is exactly the folder she
-later loads.
-Primary flow (Chrome/Edge desktop): the dashboard uses the File System
-Access API to write the extension files directly into that folder,
-no zip or extract:
+The install dialog in the dashboard walks the designer through it,
+one step at a time, in Bangla (English toggle available). It is a
+plain zip download flow, zero choices:
 
-1. Click **Folder ready koro** (the name `techwitpro-extension` is
-   copied to the clipboard). In the picker, which opens in Downloads,
-   click **New folder**, press **Ctrl+V**, **Enter**, select the new
-   `techwitpro-extension` folder, click **Select Folder**, then
-   **Allow**. The dashboard writes all extension files directly into
-   it. An empty folder of any name is accepted (the dialog remembers
-   the actual name for the Load unpacked step); a non-empty unrelated
-   folder is rejected and nothing is written. Re-running with the
-   same folder overwrites it, so this is also how updates work.
-2. Chrome **⋮ menu → Extensions → Manage extensions**.
-3. Toggle **Developer mode** ON (top-right corner).
-4. Click **Load unpacked** and select `Downloads/techwitpro-extension`.
-5. The dashboard detects the extension and shows **Extension connected**.
+1. Click **Zip download koro**. The zip downloads to Downloads.
+2. Click Chrome's download icon, then the folder icon beside
+   `techwitpro-extension.zip` (Explorer opens in Downloads with the
+   zip selected). Right-click the zip (do not double-click), click
+   **Extract All**, then **Extract**. This creates
+   `Downloads/techwitpro-extension` with `manifest.json` at its root.
+3. Chrome **⋮ menu → Extensions → Manage extensions**.
+4. Toggle **Developer mode** ON (top-right corner).
+5. Click **Load unpacked** and select the
+   `Downloads/techwitpro-extension` folder (the folder, not the zip).
+6. The dashboard detects the extension and shows
+   **Extension connected**.
 
-Fallback: browsers without `showDirectoryPicker` automatically get
-the ready-made zip at `/techwitpro-extension.zip` to download and
-extract in Downloads, landing on the same
-`Downloads/techwitpro-extension` path, then steps 2-5 are identical.
-There is no visible mode choice. Both the zip and the loose files under
-`/techwitpro-extension-files/` (plus `files.json`) are generated during
-`npm run build` (not committed to git), so they always match the
-deployed extension code.
+The zip is generated during `npm run build` (not committed to git),
+so it always matches the deployed extension code. Files sit at the
+zip root (`manifest.json`, `popup.html`, `dist/*.js`) with no wrapping
+folder: Windows Extract All creates the `techwitpro-extension` folder
+itself, so wrapping would nest folders and Load unpacked would fail
+with "Manifest file is missing".
+
+Updates: download the new zip, extract it in Downloads replacing the
+old folder's files (**Replace / Replace all** if asked), then click
+the reload ⟳ icon on the Techwitpro card at Manage extensions.
 
 ### Rebuilding the zip after extension changes
 
 ```powershell
-.\node_modules\.bin\tsc.cmd -p extension/tsconfig.json
+.
+ode_modules\.bin	sc.cmd -p extension/tsconfig.json
 npm run package:extension
 ```
 
-This regenerates `public/techwitpro-extension.zip` and the loose
-`public/techwitpro-extension-files/` copy (pure Node, no extra
-dependencies; both are gitignored and also rebuilt on every deploy).
-Files sit at the zip root (`manifest.json`, `popup.html`, `dist/*.js`) with
-no wrapping folder: Windows Extract All creates the `techwitpro-extension`
-folder itself, so wrapping would nest folders and Load unpacked would fail
-with "Manifest file is missing".
+This regenerates `public/techwitpro-extension.zip` (pure Node, no
+extra dependencies; gitignored and also rebuilt on every deploy).
 Bump `version` in `extension/manifest.json` when the extension changes.
-Designers update by re-running the folder step (files overwrite in
-place) and clicking reload on the Manage extensions page.
 
 ## How to Test
 

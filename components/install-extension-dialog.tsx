@@ -31,7 +31,6 @@ interface Step {
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 const DEMO_SCENE_MS = 2200;
 const DEMO_LAST_MS = 3200;
-const DEMO_DEVMODE_MS = 3000;
 
 const RAIL = ["Download", "Extract", "Extensions", "Developer", "Folder", "Done"];
 
@@ -66,6 +65,9 @@ const TEXT = {
     waiting: "Extension er jonno opekkha korchi",
     connectedTitle: "Extension connected!",
     connectedBody: "Setup shesh. Upload form auto-fill hobe. Publish tumi nije click korba.",
+    successPill: "Auto-fill ready",
+    dashboardLabel: "Dashboard",
+    extensionLabel: "Extension",
     updateTitle: "Extension connected ache",
     updateBody: "Update korte chaile zip ta download koro.",
     updateButton: "Update zip download koro",
@@ -177,6 +179,9 @@ const TEXT = {
     waiting: "Waiting for the extension",
     connectedTitle: "Extension connected!",
     connectedBody: "Setup complete. Upload forms will auto-fill. You click Publish yourself.",
+    successPill: "Auto-fill ready",
+    dashboardLabel: "Dashboard",
+    extensionLabel: "Extension",
     updateTitle: "Extension is connected",
     updateBody: "Download the zip to update it.",
     updateButton: "Download update zip",
@@ -372,7 +377,7 @@ function ShotCards({ y }: { y: number }) {
   return (
     <g>
       {[0, 1, 2].map((i) => (
-        <g key={i} transform={`translate(${36 + i * 104} ${y})`}>
+        <g key={i} transform={`translate(${24 + i * 110} ${y})`}>
           <rect width="92" height="69" rx="10" className="fill-surface-subtle stroke-border" />
           <circle cx="46" cy="30" r="11" className="fill-border" />
           <path d="M14 62 l22 -20 l16 13 l12 -9 l14 16 Z" className="fill-border-strong/60" />
@@ -386,7 +391,7 @@ function ShotCards({ y }: { y: number }) {
 
 interface Scene { node: ReactNode; target: Target | null }
 
-function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
+function sceneFor(kind: StepKind, line: number): Scene {
   if (kind === "download") {
     return {
       target: { x: 96, y: 150, w: 168, h: 48 },
@@ -417,15 +422,15 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
     }
     if (line === 1) {
       return {
-        target: { x: 278, y: 108, w: 40, h: 40 },
+        target: { x: 284, y: 140, w: 40, h: 40 },
         node: (
           <ChromeFrame tab="Techwitpro" address="Techwitpro dashboard">
-            <rect x="172" y="92" width="164" height="72" rx="12" className="fill-surface stroke-border" />
-            <ZipGlyph x={188} y={108} s={1.1} />
-            <text x="226" y="122" fontSize="11" className="fill-foreground font-mono font-medium">techwitpro-</text>
-            <text x="226" y="137" fontSize="11" className="fill-foreground font-mono font-medium">extension.zip</text>
-            <text x="188" y="155" fontSize="10.5" className="fill-muted">Download complete</text>
-            <FolderGlyph x={284} y={114} s={1.05} />
+            <rect x="160" y="92" width="176" height="92" rx="12" className="fill-surface stroke-border" />
+            <ZipGlyph x={176} y={106} s={1.05} />
+            <text x="212" y="119" fontSize="10.5" className="fill-foreground font-mono font-medium">techwitpro-</text>
+            <text x="212" y="134" fontSize="10.5" className="fill-foreground font-mono font-medium">extension.zip</text>
+            <text x="176" y="165" fontSize="10.5" className="fill-muted">Download complete</text>
+            <FolderGlyph x={290} y={146} s={1.05} />
           </ChromeFrame>
         ),
       };
@@ -442,7 +447,7 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
             <text x="38" y="184" fontSize="11" className="fill-muted">Documents</text>
             <rect x="132" y="100" width="204" height="48" rx="8" className="fill-accent-soft" />
             <ZipGlyph x={148} y={111} s={0.95} />
-            <text x="186" y="121" fontSize="11.5" className="fill-foreground font-mono font-medium">techwitpro-extension.zip</text>
+            <text x="184" y="121" fontSize="9.5" className="fill-foreground font-mono font-medium">techwitpro-extension.zip</text>
             <text x="186" y="138" fontSize="10.5" className="fill-muted">Compressed folder</text>
             <rect x="132" y="160" width="168" height="36" rx="8" className="fill-surface-subtle/70" />
             <FolderGlyph x={146} y={167} s={0.85} />
@@ -458,7 +463,7 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
           <ExplorerFrame title="Downloads" breadcrumb="This PC  >  Downloads">
             <rect x="132" y="100" width="204" height="40" rx="8" className="fill-surface-subtle/70" />
             <ZipGlyph x={146} y={108} s={0.85} />
-            <text x="180" y="125" fontSize="11" className="fill-muted font-mono">techwitpro-extension.zip</text>
+            <text x="178" y="125" fontSize="9.5" className="fill-muted font-mono">techwitpro-extension.zip</text>
             <rect x="140" y="104" width="188" height="112" rx="8" className="fill-surface stroke-border" />
             <text x="160" y="128" fontSize="12" className="fill-muted">Open</text>
             <rect x="148" y="138" width="172" height="32" rx="6" className="fill-accent-soft" />
@@ -509,7 +514,7 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
       target: { x: 124, y: 112, w: 112, h: 52 },
       node: (
         <ChromeFrame tab={line === 1 ? "New Tab" : "Extensions"} address={line === 1 ? "Search Google or type a URL" : "chrome://extensions"}>
-          <g key={`${line}-${cycle}`} className="assist-keycap-press">
+          <g key={line} className="assist-keycap-press">
             <rect x="124" y="112" width="112" height="52" rx="10" className="fill-surface stroke-border-strong" />
             <rect x="124" y="158" width="112" height="6" rx="3" className="fill-surface-subtle" />
             <text x="180" y="144" textAnchor="middle" fontSize="16" className="fill-foreground font-semibold">{keys[idx]}</text>
@@ -527,12 +532,12 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
         <ChromeFrame tab="Extensions" address="chrome://extensions">
           <text x="36" y="128" fontSize="16" className="fill-foreground font-semibold">Extensions</text>
           <text x="176" y="128" fontSize="12.5" className="fill-foreground">Developer mode</text>
-          <g key={cycle}>
+          <g>
             <rect x="290" y="110" width="44" height="24" rx="12" className="assist-toggle-track" />
             <circle cx="302" cy="122" r="9" className="assist-toggle-knob fill-white" />
           </g>
           <rect x="36" y="152" width="288" height="52" rx="8" className="fill-surface stroke-border" />
-          <text x="52" y="176" fontSize="12" className="fill-foreground font-medium">Techwitpro Design Publisher Helper</text>
+          <text x="52" y="176" fontSize="11.5" className="fill-foreground font-medium">Techwitpro Design Publisher Helper</text>
           <text x="52" y="193" fontSize="10.5" className="fill-muted">Auto-fills upload forms. Never publishes.</text>
         </ChromeFrame>
       ),
@@ -546,7 +551,7 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
         node: (
           <ChromeFrame tab="Extensions" address="chrome://extensions">
             <text x="36" y="122" fontSize="16" className="fill-foreground font-semibold">Extensions</text>
-            <text x="240" y="122" fontSize="12" className="fill-muted">Developer mode</text>
+            <text x="204" y="122" fontSize="12" className="fill-muted">Developer mode</text>
             <rect x="290" y="108" width="44" height="24" rx="12" className="fill-accent" />
             <circle cx="322" cy="120" r="9" className="fill-white" />
             <rect x="36" y="140" width="136" height="38" rx="8" className="fill-surface stroke-border-strong" />
@@ -572,7 +577,7 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
       <>
         <rect x="132" y="100" width="204" height="48" rx="8" className={line === 2 ? "fill-accent-soft" : "fill-surface-subtle/70"} />
         <FolderGlyph x={148} y={112} s={0.95} />
-        <text x="186" y="129" fontSize="12" className={line === 2 ? "fill-accent-strong font-semibold" : "fill-foreground font-medium"}>
+        <text x="184" y="129" fontSize="11" className={line === 2 ? "fill-accent-strong font-semibold" : "fill-foreground font-medium"}>
           techwitpro-extension
         </text>
         <rect x="132" y="158" width="168" height="34" rx="8" className="fill-surface-subtle/60" />
@@ -621,7 +626,7 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
 /* Crossfading illustration: previous scene fades out while the next
    fades in (260ms), cursor travels 520ms to the new target center,
    ripple fires on arrival. Ring/badge/cursor share the target rect. */
-function Illustration({ kind, line, cycle }: { kind: StepKind; line: number; cycle: number }) {
+function Illustration({ kind, line }: { kind: StepKind; line: number }) {
   const [layers, setLayers] = useState<{ kind: StepKind; line: number; id: number }[]>([
     { kind, line, id: 0 },
   ]);
@@ -640,7 +645,7 @@ function Illustration({ kind, line, cycle }: { kind: StepKind; line: number; cyc
     return () => window.clearTimeout(id);
   }, [kind, line]);
 
-  const current = sceneFor(kind, line, cycle);
+  const current = sceneFor(kind, line);
   const t = current.target;
   const cx = t ? t.x + t.w / 2 : 0;
   const cy = t ? t.y + t.h / 2 : 0;
@@ -649,7 +654,7 @@ function Illustration({ kind, line, cycle }: { kind: StepKind; line: number; cyc
     <svg viewBox="0 0 360 240" className="w-full" role="img" aria-hidden="true">
       {layers.map((layer, i) => (
         <g key={layer.id} className={layers.length > 1 && i === 0 ? "assist-scene-out" : "assist-scene-in"}>
-          {sceneFor(layer.kind, layer.line, cycle).node}
+          {sceneFor(layer.kind, layer.line).node}
         </g>
       ))}
       {t && (
@@ -660,7 +665,7 @@ function Illustration({ kind, line, cycle }: { kind: StepKind; line: number; cyc
           <text x={t.x - 4} y={t.y} textAnchor="middle" fontSize="10.5" className="fill-white font-bold">
             {line + 1}
           </text>
-          <circle key={`${kind}-${line}-${cycle}`} cx={cx} cy={cy} r="6" fill="none"
+          <circle key={`${kind}-${line}`} cx={cx} cy={cy} r="6" fill="none"
             className="assist-ripple stroke-accent" strokeWidth="2" />
           <g className="assist-cursor" style={{ transform: `translate(${cx}px, ${cy}px)` }}>
             <path d="M0 0 L0 16 L4.2 11.8 L7 18 L9.8 16.6 L7 10.4 L12.4 10.4 Z"
@@ -685,7 +690,6 @@ export function InstallExtensionDialog({
   const [active, setActive] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [activeLine, setActiveLine] = useState(0);
-  const [cycle, setCycle] = useState(0);
   const [downloaded, setDownloaded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -706,7 +710,7 @@ export function InstallExtensionDialog({
   const isUpdate = connected && !justInstalled;
   const demoLines = isUpdate ? t.updateLines : step.lines;
   const demoLine = Math.min(activeLine, demoLines.length - 1);
-  const demoRuns = !isUpdate && !justInstalled && kind !== "connected" && kind !== "download";
+  const demoRuns = !isUpdate && !justInstalled && demoLines.length > 1;
 
   const reducedMotion = useSyncExternalStore(
     (onChange) => {
@@ -796,15 +800,13 @@ export function InstallExtensionDialog({
   // Language is not a dependency, so toggling it never restarts it.
   useEffect(() => {
     if (!demoRuns || demoPaused || reducedMotion) return;
-    const delay =
-      kind === "devmode" ? DEMO_DEVMODE_MS : demoLine >= demoLines.length - 1 ? DEMO_LAST_MS : DEMO_SCENE_MS;
+    const delay = demoLine >= demoLines.length - 1 ? DEMO_LAST_MS : DEMO_SCENE_MS;
     const id = window.setTimeout(() => {
       if (!dialogRef.current?.open) return;
-      if (demoLines.length < 2) setCycle((c) => c + 1);
-      else setActiveLine((prev) => (prev + 1) % demoLines.length);
+      setActiveLine((prev) => (prev + 1) % demoLines.length);
     }, delay);
     return () => window.clearTimeout(id);
-  }, [active, demoLine, demoLines.length, demoPaused, demoRuns, dialogRef, kind, reducedMotion, cycle]);
+  }, [active, demoLine, demoLines.length, demoPaused, demoRuns, dialogRef, reducedMotion]);
 
   // Step slide via WAAPI on the persistent stage node: no remount,
   // so the illustration cursor keeps its position and travels.
@@ -836,7 +838,6 @@ export function InstallExtensionDialog({
     setDirection(next >= active ? 1 : -1);
     setActive(next);
     setActiveLine(0);
-    setCycle(0);
     setHelpOpen(false);
   };
   const complete = (i: number) => {
@@ -861,7 +862,6 @@ export function InstallExtensionDialog({
     setDone(Array(6).fill(false));
     setActive(0);
     setActiveLine(0);
-    setCycle(0);
     setDirection(1);
     setDownloaded(false);
     setCopied(false);
@@ -890,7 +890,7 @@ export function InstallExtensionDialog({
   // action (hover #d93d79), black = main action, soft green =
   // success state, exactly as the rest of the dashboard.
   const btnBase =
-    "inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+    "inline-flex min-h-11 max-w-full items-center justify-center gap-2 whitespace-normal rounded-full px-6 py-2 text-center text-sm font-semibold leading-5 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
   const primaryBtn = `${btnBase} bg-accent text-white hover:bg-[#d93d79]`;
   const successBtn = `${btnBase} border border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]`;
   const blackBtn = `${btnBase} bg-foreground text-surface hover:opacity-90`;
@@ -906,7 +906,7 @@ export function InstallExtensionDialog({
     <ol className="space-y-2">
       {lines.map((line, i) => {
         const isActive = interactive && i === demoLine;
-        const rowClass = `flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors duration-200 ${
+        const rowClass = `flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
           isActive ? "border-accent/60 bg-accent-soft" : "border-border bg-surface hover:border-border-strong"
         }`;
         const inner = (
@@ -916,7 +916,7 @@ export function InstallExtensionDialog({
             }`}>
               {i + 1}
             </span>
-            <span className={`flex-1 text-sm leading-5 ${isActive ? "font-semibold" : "text-muted"}`}>{line}</span>
+            <span className={`min-w-0 flex-1 break-words text-sm leading-5 ${isActive ? "font-semibold" : "text-muted"}`}>{line}</span>
             {chips?.[i] && (
               <kbd className={`hidden shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors duration-200 sm:block ${
                 isActive ? "border-accent/30 bg-surface text-accent-strong" : "border-border bg-surface-subtle text-muted"
@@ -943,14 +943,14 @@ export function InstallExtensionDialog({
 
   const copyBox = (
     <div>
-      <div className="flex items-stretch gap-2">
-        <code className="flex h-11 min-w-0 flex-1 items-center truncate rounded-full border border-border bg-surface-subtle/50 px-5 font-mono text-sm font-medium">
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row">
+        <code title="chrome://extensions" className="flex h-11 min-w-0 flex-1 items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-full border border-border bg-surface-subtle/50 px-5 font-mono text-sm font-medium">
           chrome://extensions
         </code>
         <button
           type="button"
           onClick={handleCopy}
-          className={`min-w-32 ${copied ? successBtn : primaryBtn}`}
+          className={`shrink-0 sm:min-w-32 ${copied ? successBtn : primaryBtn}`}
         >
           {copied ? (
             <><CheckMark /> {t.copied}</>
@@ -964,9 +964,9 @@ export function InstallExtensionDialog({
   );
 
   const pathChip = (
-    <p className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-surface-subtle px-4 py-1.5 font-mono text-xs font-medium">
-      <Icon d="M3 7 a2 2 0 0 1 2 -2 h4 l2 2.5 h8 a2 2 0 0 1 2 2 V17 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 Z" className="h-4 w-4 text-muted" />
-      {"Downloads \\ techwitpro-extension"}
+    <p title={"Downloads \\ techwitpro-extension"} className="inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-surface-subtle px-4 py-1.5 font-mono text-xs font-medium">
+      <Icon d="M3 7 a2 2 0 0 1 2 -2 h4 l2 2.5 h8 a2 2 0 0 1 2 2 V17 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 Z" className="h-4 w-4 shrink-0 text-muted" />
+      <span className="min-w-0 truncate">{"Downloads \\ techwitpro-extension"}</span>
     </p>
   );
 
@@ -1022,7 +1022,7 @@ export function InstallExtensionDialog({
         return <button type="button" onClick={() => complete(active)} className={primaryBtn}>{t.markDone} {arrow}</button>;
       case "connected":
         return (
-          <span className="inline-flex h-11 items-center gap-3 rounded-full bg-surface-subtle px-5 text-sm font-semibold">
+          <span className="inline-flex min-h-11 max-w-full items-center gap-3 rounded-full bg-surface-subtle px-5 py-2 text-sm font-semibold leading-5">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-border-strong border-t-accent" aria-hidden="true" />
             {t.waiting}…
           </span>
@@ -1040,15 +1040,15 @@ export function InstallExtensionDialog({
     >
       <div className="flex max-h-[94dvh] flex-col px-5 py-6 sm:px-8 sm:py-7">
         {/* Header: title, live status, language, close */}
-        <header className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3.5">
+        <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
             <Image src="/avatar.svg" alt="" width={40} height={40}
               className="h-10 w-10 shrink-0 rounded-full ring-1 ring-border" />
-            <div>
-              <h1 id="install-ext-title" className="text-lg font-bold leading-6 tracking-[-0.02em]">{t.title}</h1>
-              <p className="mt-0.5 flex items-center gap-2 text-[13px] text-muted" aria-live="polite">
+            <div className="min-w-0">
+              <h1 id="install-ext-title" className="truncate text-lg font-bold leading-6 tracking-[-0.02em]">{t.title}</h1>
+              <p className="mt-0.5 flex items-center gap-2 text-[13px] leading-5 text-muted" aria-live="polite">
                 <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ${connected ? "bg-[#10b981]" : "bg-amber-500"}`} />
-                {statusText}
+                <span className="min-w-0 truncate" title={statusText}>{statusText}</span>
               </p>
             </div>
           </div>
@@ -1060,7 +1060,7 @@ export function InstallExtensionDialog({
                   type="button"
                   onClick={() => setLang(l)}
                   aria-pressed={lang === l}
-                  className={`rounded-full px-3.5 py-1.5 transition-colors duration-200 ${
+                  className={`rounded-full px-3.5 py-1.5 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     lang === l
                       ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(13_12_34/0.08)]"
                       : "text-muted hover:text-foreground"
@@ -1074,7 +1074,7 @@ export function InstallExtensionDialog({
               <button
                 type="submit"
                 aria-label={t.close}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-muted transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle hover:text-foreground"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-muted transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <Icon d="M6 6 l12 12 M18 6 L6 18" />
               </button>
@@ -1100,7 +1100,7 @@ export function InstallExtensionDialog({
                     onClick={() => !connected && goTo(i)}
                     disabled={connected}
                     aria-current={isCurrent ? "step" : undefined}
-                    className="group flex flex-col items-center gap-1.5"
+                    className="group flex flex-col items-center gap-1.5 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default"
                   >
                     <span
                       className={`flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-semibold transition-colors duration-300 ${
@@ -1126,36 +1126,72 @@ export function InstallExtensionDialog({
         {/* Stage: fixed height on desktop, nothing jumps between steps */}
         <div ref={stageRef} className="mt-6 lg:h-[512px]">
           {justInstalled ? (
-            <div className="flex h-full flex-col items-center justify-center py-14 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]">
+            <div className="flex h-full flex-col items-center justify-center px-2 py-10 text-center">
+              <div className="assist-success-pop flex h-16 w-16 items-center justify-center rounded-full border border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]">
                 <CheckMark className="h-8 w-8" />
               </div>
-              <p className="mt-5 text-[22px] font-bold leading-7 tracking-[-0.02em]">{t.connectedTitle}</p>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">{t.connectedBody}</p>
-              {closeInMs !== null && (
-                <div className="mt-8 flex flex-col items-center gap-2.5" aria-live="polite">
-                  <div className="h-1.5 w-56 overflow-hidden rounded-full bg-border">
-                    <div
-                      className="h-full rounded-full bg-[#10b981] transition-[width] duration-100 ease-linear"
-                      style={{ width: `${(closeInMs / 5000) * 100}%` }}
-                    />
+              <p className="assist-rise mt-5 text-[22px] font-bold leading-7 tracking-[-0.02em]" style={{ animationDelay: "120ms" }}>
+                {t.connectedTitle}
+              </p>
+              <p className="assist-rise mx-auto mt-2 max-w-md text-sm leading-6 text-muted" style={{ animationDelay: "180ms" }}>
+                {t.connectedBody}
+              </p>
+
+              {/* Dashboard and extension, joined by a line that draws
+                  itself; one dot travels it once, then stillness. */}
+              <div className="assist-rise mt-8 w-full max-w-xl rounded-3xl border border-border bg-background px-5 py-5 sm:px-7" style={{ animationDelay: "240ms" }}>
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <div className="assist-card-left flex min-w-0 flex-col items-center gap-2">
+                    <Image src="/avatar.svg" alt="" width={44} height={44}
+                      className="h-11 w-11 shrink-0 rounded-full ring-1 ring-border" />
+                    <span className="max-w-full truncate text-xs font-semibold">{t.dashboardLabel}</span>
                   </div>
-                  <p className="text-[13px] text-muted">
-                    {t.autoCloseIn(Math.max(1, Math.ceil(closeInMs / 1000)))}
-                  </p>
+                  <div className="relative mx-1 h-0.5 min-w-8 flex-1 rounded-full bg-border" aria-hidden="true">
+                    <div className="assist-connect-line absolute inset-0 origin-left rounded-full bg-[#10b981]" />
+                    <span className="assist-connect-dot absolute top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-[#10b981]" />
+                  </div>
+                  <div className="assist-card-right flex min-w-0 flex-col items-center gap-2">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]">
+                      <Icon d="M9 4 a3 3 0 1 1 6 0 h3 v5 a3 3 0 1 0 0 6 h-3 v5 H9 v-5 a3 3 0 1 1 0 -6 H6 V9 h3 Z" className="h-5 w-5" />
+                    </span>
+                    <span className="max-w-full truncate text-xs font-semibold">{t.extensionLabel}</span>
+                  </div>
                 </div>
-              )}
+                <p className="assist-rise mt-4" style={{ animationDelay: "720ms" }}>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#a7e8ca] bg-[#edfbf3] px-3.5 py-1.5 text-xs font-semibold text-[#0f6841]">
+                    <CheckMark className="h-3.5 w-3.5" /> {t.successPill}
+                  </span>
+                </p>
+              </div>
+
+              {/* Countdown space is always reserved, so returning to
+                  the tab never shifts the layout. */}
+              <div className="mt-7 flex h-[52px] flex-col items-center justify-start gap-2.5" aria-live="polite">
+                {closeInMs !== null && (
+                  <>
+                    <div className="h-1.5 w-56 max-w-full overflow-hidden rounded-full bg-border">
+                      <div
+                        className="h-full rounded-full bg-[#10b981] transition-[width] duration-100 ease-linear"
+                        style={{ width: `${(closeInMs / 5000) * 100}%` }}
+                      />
+                    </div>
+                    <p className="text-[13px] leading-5 text-muted">
+                      {t.autoCloseIn(Math.max(1, Math.ceil(closeInMs / 1000)))}
+                    </p>
+                  </>
+                )}
+              </div>
             </div>
           ) : (
             <div className="grid h-full items-stretch gap-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-8">
               {/* Left: illustration panel, same size every step */}
-              <section className="flex flex-col rounded-3xl border border-border bg-background p-4 sm:p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-medium text-muted">
+              <section className="flex min-w-0 flex-col rounded-3xl border border-border bg-background p-4 sm:p-5">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-medium text-muted">
                     {isUpdate ? t.connectedTitle : step.short}
                   </span>
                   {!isUpdate && demoLines.length > 1 && (
-                    <span className="rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-muted">
+                    <span className="shrink-0 rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-muted">
                       {demoLine + 1} / {demoLines.length}
                     </span>
                   )}
@@ -1170,7 +1206,7 @@ export function InstallExtensionDialog({
                       <p className="mt-1 max-w-xs text-sm leading-6 text-muted">{t.connectedBody}</p>
                     </div>
                   ) : (
-                    <Illustration kind={kind} line={demoLine} cycle={cycle} />
+                    <Illustration kind={kind} line={demoLine} />
                   )}
                 </div>
               </section>
@@ -1203,7 +1239,7 @@ export function InstallExtensionDialog({
                   )}
                   {!isUpdate && (kind === "load" || kind === "extract") && pathChip}
                   {!isUpdate && kind === "load" && (
-                    <p className="inline-flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+                    <p className="inline-flex max-w-full items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium leading-5 text-amber-800">
                       <Icon d="M12 4 L21 20 H3 Z M12 10 v4 m0 3 v.5" className="h-4 w-4 shrink-0" />
                       {t.folderWarning}
                     </p>
@@ -1214,21 +1250,21 @@ export function InstallExtensionDialog({
                       {copied && (
                         <ol className="mt-3 flex flex-wrap items-center gap-2">
                           {t.pasteSteps.map((s, i) => (
-                            <li key={s.key} className="flex items-center gap-2">
+                            <li key={s.key} className="flex min-w-[6.5rem] flex-1 items-center gap-2">
                               <div
-                                className={`rounded-2xl border px-3.5 py-2.5 text-center transition-[transform,border-color,background-color] duration-200 ${
+                                className={`w-full rounded-2xl border px-3.5 py-2.5 text-center transition-[transform,border-color,background-color] duration-200 ${
                                   demoLine === i + 1
                                     ? "translate-y-px border-accent/50 bg-accent-soft"
                                     : "border-border bg-surface"
                                 }`}
                               >
-                                <kbd className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 font-mono text-xs font-medium">
+                                <kbd className="inline-block max-w-full truncate rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 align-middle font-mono text-xs font-medium">
                                   {s.key}
                                 </kbd>
                                 <p className="mt-1.5 text-xs text-muted">{s.label}</p>
                               </div>
                               {i < t.pasteSteps.length - 1 && (
-                                <Icon d="M5 12 h13 m0 0 l-5 -5 m5 5 l-5 5" className="h-3.5 w-3.5 text-muted" />
+                                <Icon d="M5 12 h13 m0 0 l-5 -5 m5 5 l-5 5" className="hidden h-3.5 w-3.5 shrink-0 text-muted sm:block" />
                               )}
                             </li>
                           ))}
@@ -1243,14 +1279,14 @@ export function InstallExtensionDialog({
         </div>
 
         {/* Footer: back + help left, primary action right, always */}
-        <footer className="relative mt-6 flex items-center justify-between gap-4 border-t border-border pt-5">
+        <footer className="relative mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border pt-5">
           <div className="flex items-center gap-1">
             {!connected && (
               <button
                 type="button"
                 onClick={() => goTo(active - 1)}
                 disabled={active === 0}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-muted transition-colors duration-200 hover:bg-surface-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-muted transition-colors duration-200 hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Icon d="M20 12 H5 m0 0 l6 -6 m-6 6 l6 6" />
                 {t.back}
@@ -1260,17 +1296,17 @@ export function InstallExtensionDialog({
               type="button"
               onClick={() => setHelpOpen((v) => !v)}
               aria-expanded={helpOpen}
-              className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-accent-strong transition-colors duration-200 hover:bg-accent-soft"
+              className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-accent-strong transition-colors duration-200 hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               {t.trouble}
             </button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             {isUpdate && (
               <form method="dialog">
                 <button
                   type="submit"
-                  className="inline-flex h-11 items-center rounded-full border border-border bg-surface px-5 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle"
+                  className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-5 py-2 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   {t.done}
                 </button>
@@ -1280,7 +1316,7 @@ export function InstallExtensionDialog({
           </div>
 
           {helpOpen && (
-            <div className="assist-pop nice-scroll absolute bottom-[calc(100%+0.75rem)] left-0 z-20 max-h-64 w-[min(90vw,26rem)] space-y-4 overflow-y-auto rounded-3xl border border-border bg-surface p-5 shadow-[0_16px_40px_rgb(13_12_34/0.12)]">
+            <div className="assist-pop nice-scroll absolute bottom-[calc(100%+0.75rem)] left-0 z-20 max-h-64 w-[min(26rem,calc(100vw-2.5rem))] max-w-full space-y-4 overflow-y-auto rounded-3xl border border-border bg-surface p-5 shadow-[0_16px_40px_rgb(13_12_34/0.12)]">
               {t.faqs.map((faq) => (
                 <div key={faq.q}>
                   <p className="text-sm font-semibold">{faq.q}</p>

@@ -146,7 +146,7 @@ dialog::backdrop {
   animation: assistSceneIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .assist-scene-out {
-  animation: assistSceneOut 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: assistSceneOut 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .assist-cursor {
   transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
@@ -226,4 +226,56 @@ dialog::backdrop {
   .install-dialog .assist-ripple {
     display: none;
   }
+}
+
+/* Success moment: one choreographed sequence (~900ms), then calm.
+   Check pops, title/body/panel stagger up, the connecting line
+   draws itself and a single dot travels it once. Base states are
+   the settled states, so reduced-motion (animation: none above)
+   and returning to the tab later both show it already finished. */
+@keyframes assistSuccessPop {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+.assist-success-pop {
+  animation: assistSuccessPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes assistRise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.assist-rise {
+  animation: assistRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes assistCardLeft {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.assist-card-left {
+  animation: assistCardLeft 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+@keyframes assistCardRight {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.assist-card-right {
+  animation: assistCardRight 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+@keyframes assistConnectLine {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.assist-connect-line {
+  animation: assistConnectLine 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
+}
+@keyframes assistConnectDot {
+  from { left: 0; opacity: 0; }
+  18% { opacity: 1; }
+  82% { opacity: 1; }
+  to { left: calc(100% - 0.5rem); opacity: 0; }
+}
+.assist-connect-dot {
+  left: calc(100% - 0.5rem);
+  opacity: 0;
+  animation: assistConnectDot 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
 }

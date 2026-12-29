@@ -52,6 +52,10 @@ npm run package:extension
 
 This regenerates `public/techwitpro-extension.zip` (pure Node, no extra
 dependencies; the zip is gitignored and also rebuilt on every deploy).
+Files sit at the zip root (`manifest.json`, `popup.html`, `dist/*.js`) with
+no wrapping folder: Windows Extract All creates the `techwitpro-extension`
+folder itself, so wrapping would nest folders and Load unpacked would fail
+with "Manifest file is missing".
 Bump `version` in `extension/manifest.json` when the extension changes.
 Designers update by downloading the new zip,
 extracting over the old folder, and clicking reload on `chrome://extensions`.

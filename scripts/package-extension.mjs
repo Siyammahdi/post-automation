@@ -3,10 +3,14 @@
 // Pure Node (zlib deflate + manual ZIP records): no extra dependencies and
 // no system `zip` binary needed, so it runs anywhere, including Vercel.
 //
-// Zip layout: a single top folder the designer selects after extracting:
-//   techwitpro-extension/manifest.json
-//   techwitpro-extension/popup.html, popup.css
-//   techwitpro-extension/dist/*.js
+// Zip layout: files at the zip ROOT, no wrapping folder:
+//   manifest.json
+//   popup.html, popup.css
+//   dist/*.js
+// Windows "Extract All" on techwitpro-extension.zip already creates a
+// techwitpro-extension/ folder, so a wrapping folder inside the zip would
+// nest (techwitpro-extension/techwitpro-extension/manifest.json) and
+// Load unpacked on the outer folder fails with "Manifest file is missing".
 //
 // Run after compiling:  node_modules/.bin/tsc -p extension/tsconfig.json
 // Then:                 npm run package:extension
@@ -17,7 +21,6 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const extDir = join(root, "extension");
-const FOLDER = "techwitpro-extension";
 
 const files = ["manifest.json", "popup.html", "popup.css"];
 for (const name of readdirSync(join(extDir, "dist")).sort()) {
@@ -43,7 +46,7 @@ let offset = 0;
 
 for (const rel of files) {
   const data = readFileSync(join(extDir, rel));
-  const name = Buffer.from(`${FOLDER}/${rel.split("\\").join("/")}`, "utf8");
+  const name = Buffer.from(rel.split("\\").join("/"), "utf8");
   const compressed = deflateRawSync(data, { level: 9 });
   const crc = crc32(data);
 
@@ -87,5 +90,5 @@ mkdirSync(dirname(out), { recursive: true });
 const zip = Buffer.concat([...chunks, centralBuf, end]);
 writeFileSync(out, zip);
 console.log(
-  `Wrote ${out} (${zip.length} bytes, ${files.length} files under ${FOLDER}/)`,
+  `Wrote ${out} (${zip.length} bytes, ${files.length} files, manifest.json at zip root)`,
 );

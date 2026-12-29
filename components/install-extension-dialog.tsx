@@ -40,6 +40,7 @@ const TEXT = {
     faqs: [
       { q: "Extract All option khuje pacchi na?", a: "Zip file tar upor right-click koro. Windows 11 e prothome “Show more options” e click korte hote pare, tarpor “Extract All...” paba." },
       { q: "Folder select korte vul hocche?", a: "Zip file ta na, extract korar por pawa techwitpro-extension folder tai select koro. Folder er vitore dhuke file select koro na, folder ta select korei Select Folder dao." },
+      { q: "“Manifest file is missing” error dekhacche?", a: "Folder er vitore arekta techwitpro-extension folder ache kina dekho. Thakle vitore folder tai select koro. Na thakle purano zip delete kore dashboard theke notun zip download kore abar extract koro." },
       { q: "Developer mode switch khuje pacchi na?", a: "chrome://extensions page er ekdom upore dan dike switch ta ache. Na dekhle Chrome window ta boro (maximize) kore dekho." },
       { q: "Install korechi, kintu connected dekhacche na?", a: "chrome://extensions page e Techwitpro extension ta on (blue switch) ache kina dekho. Tarpor ei page ta ekbar refresh dao." },
       { q: "Extension update kivabe korbo?", a: "Notun zip download kore extract koro, purano techwitpro-extension folder ta notun ta diye replace koro, tarpor chrome://extensions page e extension er reload icon e click koro." },
@@ -80,6 +81,7 @@ const TEXT = {
     faqs: [
       { q: "Can't find Extract All?", a: "Right-click the zip file. On Windows 11 you may need “Show more options” first, then “Extract All...”." },
       { q: "Folder selection not working?", a: "Select the extracted techwitpro-extension folder itself, not the zip file and not a file inside the folder." },
+      { q: "“Manifest file is missing” error?", a: "Check if there is another techwitpro-extension folder inside the one you selected — if so, select the inner folder. Otherwise delete the old zip, download the latest zip from the dashboard, and extract again." },
       { q: "Can't find the Developer mode switch?", a: "It is at the very top right of chrome://extensions. Maximize the Chrome window if you don't see it." },
       { q: "Installed, but it doesn't say connected?", a: "Check the Techwitpro extension is switched on at chrome://extensions, then refresh this page once." },
       { q: "How do I update the extension?", a: "Download and extract the new zip, replace the old folder, then click the reload icon at chrome://extensions." },

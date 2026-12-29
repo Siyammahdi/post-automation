@@ -33,25 +33,27 @@ Compiled classic JS files are emitted to `extension/dist/`.
 ## Install Steps for the Designer (no terminal)
 
 The install dialog in the dashboard walks the designer through it.
+One fixed path, no choices: the extension always lives in
+`Downloads/techwitpro-extension`.
 Primary flow (Chrome/Edge desktop): the dashboard uses the File System
 Access API to write the extension folder directly, no zip or extract:
 
-1. Click **Extension folder ready koro**, select the **Downloads**
-   folder in the picker, and click **Allow** on Chrome's permission
-   prompt. The dashboard creates `Downloads/techwitpro-extension/`
-   with all extension files (re-running overwrites, so this is also
-   how updates work). Picking an empty dedicated folder instead writes
-   directly into that folder; either way the dialog shows a folder tree
-   marking exactly which folder to select at Load unpacked (the inner
-   `techwitpro-extension`, not its parent).
-2. Open `chrome://extensions` in a new tab.
+1. Click **Folder ready koro**, select the **Downloads** folder in
+   the picker, click **Select Folder**, then **Allow**. Only Downloads
+   is accepted; any other folder is rejected and nothing is written.
+   The dashboard creates `Downloads/techwitpro-extension/` with all
+   extension files (re-running overwrites, so this is also how
+   updates work).
+2. Chrome **⋮ menu → Extensions → Manage extensions**.
 3. Toggle **Developer mode** ON (top-right corner).
 4. Click **Load unpacked** and select `Downloads/techwitpro-extension`.
 5. The dashboard detects the extension and shows **Extension connected**.
 
-Fallback: browsers without `showDirectoryPicker` (or designers who
-prefer it) get the ready-made zip at `/techwitpro-extension.zip` to
-download and extract instead. Both the zip and the loose files under
+Fallback: browsers without `showDirectoryPicker` automatically get
+the ready-made zip at `/techwitpro-extension.zip` to download and
+extract in Downloads, landing on the same
+`Downloads/techwitpro-extension` path, then steps 2-5 are identical.
+There is no visible mode choice. Both the zip and the loose files under
 `/techwitpro-extension-files/` (plus `files.json`) are generated during
 `npm run build` (not committed to git), so they always match the
 deployed extension code.
@@ -72,7 +74,7 @@ folder itself, so wrapping would nest folders and Load unpacked would fail
 with "Manifest file is missing".
 Bump `version` in `extension/manifest.json` when the extension changes.
 Designers update by re-running the folder step (files overwrite in
-place) and clicking reload on `chrome://extensions`.
+place) and clicking reload on the Manage extensions page.
 
 ## How to Test
 

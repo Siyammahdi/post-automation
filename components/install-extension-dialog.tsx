@@ -2,157 +2,349 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import {
+  WrongFolderError,
   fetchExtensionFiles,
   pickInstallFolder,
   supportsDirectFolderInstall,
   writeExtensionFolder,
 } from "@/lib/extension-folder";
 
+// One fixed path, zero choices: the extension always lives in
+// Downloads\techwitpro-extension. Every screen says exactly that.
+
 type Lang = "bn" | "en";
-type Mode = "folder" | "zip";
-type FolderState = "idle" | "writing" | "done" | "cancelled" | "denied" | "error";
+type FolderState = "idle" | "writing" | "done" | "wrong" | "cancelled" | "denied" | "error";
+type StepKind = "folder" | "download" | "extract" | "extensions" | "devmode" | "load" | "connected";
+
+interface Step {
+  title: string;
+  short: string;
+  lines: string[];
+}
 
 const TEXT = {
   bn: {
     title: "Extension install kori, cholo!",
-    subtitle: "Ami ekta ekta kore dekhiye dicchi. Matro 1 minute lagbe.",
-    folderReady: "Extension folder ready koro",
-    folderWriting: "Folder baniye file bosacchi…",
-    folderDone: (loc: string) => `Folder ready ✓ ${loc}`,
-    selectThisFolder: "ei folder tai select koro",
-    notThisFolder: "eta na",
-    folderTreeTitle: "Load unpacked e thik ei folder ta select korba:",
-    folderCancelled: "Folder select kora hoy ni. Abar button e click kore Downloads folder ta select koro.",
-    folderDenied: "Permission deya hoy ni. Abar try kore Chrome er prompt e Allow click koro, naile folder banano jabe na.",
-    folderError: "Folder banate problem hoyeche. Abar try koro, na hole niche zip diye korar option ache.",
-    useZip: "Zip download kore korte chai",
-    useFolder: "Zip na, direct folder baniye dao",
-    download: "Extension download koro",
+    subtitle: "Ekta ekta kore dekhiye dicchi. Matro 1 minute.",
+    pathChip: "Downloads \\ techwitpro-extension",
+    folderButton: "Folder ready koro",
+    folderWriting: "Folder banacchi…",
+    folderDone: "Folder ready ✓",
+    folderWrong: "Downloads folder tai select koro. Onno folder hobe na.",
+    folderCancelled: "Folder select kora hoy ni. Abar try koro.",
+    folderDenied: "Allow click kora hoy ni. Abar try kore Allow click koro.",
+    folderError: "Problem hoyeche. Abar try koro.",
+    downloadButton: "Zip download koro",
     downloaded: "Download hoyeche ✓",
     extractDone: "Extract korechi, porer step",
-    copy: "Address copy koro",
-    copied: "Copied ✓ Ekhon niche dekho",
-    copyFail: "Copy hoy ni, nije type koro: chrome://extensions",
-    openedDone: "Open korechi, porer step",
+    pageOpened: "Page khuleche, porer step",
+    copyBackup: "Menu khuje na pele address copy koro",
+    copy: "Copy koro",
+    copied: "Copied ✓",
+    copyFail: "Copy hoy ni. Type koro: chrome://extensions",
     pasteSteps: [
-      { key: "Ctrl + T", label: "Notun tab kholo" },
-      { key: "Ctrl + V", label: "Address bar e paste koro" },
-      { key: "Enter", label: "Enter chap dao" },
+      { key: "Ctrl + T", label: "Notun tab" },
+      { key: "Ctrl + V", label: "Paste koro" },
+      { key: "Enter", label: "Enter dao" },
     ],
+    markDone: "Hoyeche, porer step",
     waiting: "Extension er jonno opekkha korchi",
-    waitingHint: "Install hole ekhanei green hoye jabe, page refresh lagbe na.",
     connectedTitle: "Extension connected!",
-    connectedBody: "Setup shesh 🎉 Ekhon theke upload form auto-fill hobe, Publish tumi nije click korba.",
+    connectedBody: "Setup shesh 🎉 Upload form auto-fill hobe. Publish tumi nije click korba.",
+    updateTitle: "Extension connected ache",
+    updateBody: "Update korte chaile button e click koro.",
+    updateButton: "Update koro",
+    updateDoneLines: [
+      "Folder update hoyeche ✓",
+      "Chrome er ⋮ menu → Extensions → Manage extensions kholo.",
+      "Techwitpro card er reload ⟳ icon e click koro.",
+    ],
+    updateZipLines: [
+      "Zip ta Downloads e extract koro.",
+      "Purano techwitpro-extension folder replace koro.",
+      "Chrome er ⋮ menu → Extensions → Manage extensions kholo.",
+      "Techwitpro card er reload ⟳ icon e click koro.",
+    ],
     done: "Done",
     close: "Pore korbo",
     trouble: "Problem hocche?",
-    markDone: "Hoyeche, porer step",
     stepOf: (a: number, b: number) => `Step ${a} / ${b}`,
     stepsFolder: [
-      { title: "Age extension folder ta ready kori", body: "Nicher button e click korle ekta folder select korar window khulbe. Downloads folder ta select koro, tarpor Chrome permission chaile Allow click koro. Ami Downloads er vitore techwitpro-extension name folder baniye file gula bosiye dibo. Onno ekta khali folder select korle file gula shei folder ei bosbe. Hoye gele thik kon folder ta select korte hobe, chobi diye dekhiye dibo. Zip download ba extract, kichui lagbe na.", short: "Folder ready koro" },
-      { title: "Chrome er extensions page kholo", body: "Age address ta copy koro. Tarpor notun tab khule address bar e paste kore Enter dao. Page ta khulle nicher button e click koro.", short: "Extensions page kholo" },
-      { title: "Developer mode on koro", body: "Page er upore dan dike Developer mode switch ta on koro. Chobite jekhane dekhano, thik shekhane.", short: "Developer mode on" },
-      { title: "Load unpacked diye folder select koro", body: "Load unpacked button e click kore niche chobite dekhano shobuj folder tai select koro. Baire folder ta select korle manifest pabe na. Folder er vitore dhuke file select koro na, folder ta select korei Select Folder dao.", short: "Folder select koro" },
-      { title: "Bas, hoye gelo!", body: "Ei page nijei bujhe jabe extension connect hoyeche. Kichu korte hobe na, shudhu ekhane thako.", short: "Connected!" },
-    ],
+      {
+        title: "Folder ready koro",
+        short: "Folder ready",
+        lines: [
+          "Nicher button e click koro.",
+          "Downloads folder select koro.",
+          "Select Folder click koro.",
+          "Allow click koro.",
+        ],
+      },
+      {
+        title: "Extensions page kholo",
+        short: "Extensions page",
+        lines: [
+          "Chrome er upore dan dike ⋮ menu te click koro.",
+          "Extensions e click koro.",
+          "Manage extensions e click koro.",
+        ],
+      },
+      {
+        title: "Developer mode on koro",
+        short: "Developer mode",
+        lines: ["Page er upore dan dike Developer mode switch on koro."],
+      },
+      {
+        title: "Folder select koro",
+        short: "Folder select",
+        lines: [
+          "Load unpacked button e click koro.",
+          "Downloads folder e jao.",
+          "techwitpro-extension folder select koro.",
+          "Select Folder click koro.",
+        ],
+      },
+      {
+        title: "Bas, hoye gelo!",
+        short: "Connected",
+        lines: ["Ekhaney thako.", "Install hole nijei green hobe."],
+      },
+    ] as Step[],
     stepsZip: [
-      { title: "Age zip file ta download koro", body: "Nicher button e click korlei ekta zip file download hobe. Bas, ei step e etukui.", short: "Zip download" },
-      { title: "Ekhon zip ta extract koro", body: "Download howa zip file tar upor right-click kore “Extract All...” e click koro, tarpor Extract dao. techwitpro-extension name ekta folder ber hobe. Folder ta dekhle nicher button e click koro.", short: "Zip extract koro" },
-      { title: "Chrome er extensions page kholo", body: "Age address ta copy koro. Tarpor notun tab khule address bar e paste kore Enter dao. Page ta khulle nicher button e click koro.", short: "Extensions page kholo" },
-      { title: "Developer mode on koro", body: "Page er upore dan dike Developer mode switch ta on koro. Chobite jekhane dekhano, thik shekhane.", short: "Developer mode on" },
-      { title: "Load unpacked diye folder select koro", body: "Load unpacked button e click kore extract kora techwitpro-extension folder ta select koro. Zip file ta na, folder tai.", short: "Folder select koro" },
-      { title: "Bas, hoye gelo!", body: "Ei page nijei bujhe jabe extension connect hoyeche. Kichu korte hobe na, shudhu ekhane thako.", short: "Connected!" },
-    ],
-    faqsFolder: [
-      { q: "Allow permission keno chaiche?", a: "Folder baniye file bosanor jonno Chrome tomar permission chay. Allow click korlei ami shudhu techwitpro-extension folder ta baniye file bosabo, onno kono folder e kichu korbo na." },
-      { q: "Vul folder select kore felechi?", a: "Problem nai. Abar prothom step er button e click kore ebar Downloads folder ta select koro. Load unpacked er somoy niche chobite dekhano shobuj folder tai select korba, bairer ta na." },
-      { q: "“Manifest file is missing” error dekhacche?", a: "Tumi hoyto bairer folder ta select korecho, manifest ache tar vitore folder e. Load unpacked e abar giye chobite dekhano shobuj folder tai select koro. Tao na hole prothom step ta abar kore folder ta notun kore baniye nao." },
-      { q: "Developer mode switch khuje pacchi na?", a: "chrome://extensions page er ekdom upore dan dike switch ta ache. Na dekhle Chrome window ta boro (maximize) kore dekho." },
-      { q: "Install korechi, kintu connected dekhacche na?", a: "chrome://extensions page e Techwitpro extension ta on (blue switch) ache kina dekho. Tarpor ei page ta ekbar refresh dao." },
-      { q: "Extension update kivabe korbo?", a: "Abar prothom step er button e click kore ager folder tai select koro, file gula nijei notun hoye jabe. Tarpor chrome://extensions page e extension er reload icon e click koro." },
+      {
+        title: "Zip download koro",
+        short: "Zip download",
+        lines: ["Nicher button e click koro.", "Zip ta Downloads e nambe."],
+      },
+      {
+        title: "Zip extract koro",
+        short: "Zip extract",
+        lines: [
+          "Downloads folder e jao.",
+          "Zip file e right-click koro.",
+          "Extract All, tarpor Extract click koro.",
+        ],
+      },
+      {
+        title: "Extensions page kholo",
+        short: "Extensions page",
+        lines: [
+          "Chrome er upore dan dike ⋮ menu te click koro.",
+          "Extensions e click koro.",
+          "Manage extensions e click koro.",
+        ],
+      },
+      {
+        title: "Developer mode on koro",
+        short: "Developer mode",
+        lines: ["Page er upore dan dike Developer mode switch on koro."],
+      },
+      {
+        title: "Folder select koro",
+        short: "Folder select",
+        lines: [
+          "Load unpacked button e click koro.",
+          "Downloads folder e jao.",
+          "techwitpro-extension folder select koro.",
+          "Select Folder click koro.",
+        ],
+      },
+      {
+        title: "Bas, hoye gelo!",
+        short: "Connected",
+        lines: ["Ekhaney thako.", "Install hole nijei green hobe."],
+      },
+    ] as Step[],
+    faqs: [
+      {
+        q: "Downloads folder khuje pacchi na?",
+        a: "Folder select korar window er bam dike Downloads lekha ache. Oita te click koro.",
+      },
+      {
+        q: "Allow click kori ni?",
+        a: "Problem nai. Abar button e click koro. Downloads select kore Allow click koro.",
+      },
+      {
+        q: "Connected dekhacche na?",
+        a: "Manage extensions page e Techwitpro extension on ache kina dekho. Tarpor ei page refresh dao.",
+      },
     ],
     faqsZip: [
-      { q: "Extract All option khuje pacchi na?", a: "Zip file tar upor right-click koro. Windows 11 e prothome “Show more options” e click korte hote pare, tarpor “Extract All...” paba." },
-      { q: "Folder select korte vul hocche?", a: "Zip file ta na, extract korar por pawa techwitpro-extension folder tai select koro. Folder er vitore dhuke file select koro na, folder ta select korei Select Folder dao." },
-      { q: "“Manifest file is missing” error dekhacche?", a: "Folder er vitore arekta techwitpro-extension folder ache kina dekho. Thakle vitore folder tai select koro. Na thakle purano zip delete kore dashboard theke notun zip download kore abar extract koro." },
-      { q: "Developer mode switch khuje pacchi na?", a: "chrome://extensions page er ekdom upore dan dike switch ta ache. Na dekhle Chrome window ta boro (maximize) kore dekho." },
-      { q: "Install korechi, kintu connected dekhacche na?", a: "chrome://extensions page e Techwitpro extension ta on (blue switch) ache kina dekho. Tarpor ei page ta ekbar refresh dao." },
-      { q: "Extension update kivabe korbo?", a: "Notun zip download kore extract koro, purano techwitpro-extension folder ta notun ta diye replace koro, tarpor chrome://extensions page e extension er reload icon e click koro." },
+      {
+        q: "Downloads folder khuje pacchi na?",
+        a: "File Explorer er bam dike Downloads lekha ache. Oita te click koro.",
+      },
+      {
+        q: "Extract All khuje pacchi na?",
+        a: "Zip file e right-click koro. Show more options e click koro. Tarpor Extract All paba.",
+      },
+      {
+        q: "Connected dekhacche na?",
+        a: "Manage extensions page e Techwitpro extension on ache kina dekho. Tarpor ei page refresh dao.",
+      },
     ],
   },
   en: {
     title: "Let's install the extension!",
-    subtitle: "I'll show you one step at a time. Takes about a minute.",
-    folderReady: "Prepare the extension folder",
-    folderWriting: "Creating the folder and placing files…",
-    folderDone: (loc: string) => `Folder ready ✓ ${loc}`,
-    selectThisFolder: "select this folder",
-    notThisFolder: "not this one",
-    folderTreeTitle: "At Load unpacked, select exactly this folder:",
-    folderCancelled: "No folder was selected. Click the button again and select the Downloads folder.",
-    folderDenied: "Permission was not given. Try again and click Allow on Chrome's prompt, otherwise the folder cannot be created.",
-    folderError: "Something went wrong creating the folder. Try again, or use the zip option below.",
-    useZip: "I'd rather download the zip",
-    useFolder: "No zip, create the folder directly",
-    download: "Download Extension",
+    subtitle: "One step at a time. About a minute.",
+    pathChip: "Downloads \\ techwitpro-extension",
+    folderButton: "Prepare the folder",
+    folderWriting: "Creating the folder…",
+    folderDone: "Folder ready ✓",
+    folderWrong: "Select the Downloads folder. No other folder works.",
+    folderCancelled: "No folder selected. Try again.",
+    folderDenied: "Allow was not clicked. Try again and click Allow.",
+    folderError: "Something went wrong. Try again.",
+    downloadButton: "Download the zip",
     downloaded: "Downloaded ✓",
     extractDone: "Extracted, next step",
-    copy: "Copy the address",
-    copied: "Copied ✓ Now follow below",
-    copyFail: "Could not copy, type it manually: chrome://extensions",
-    openedDone: "It's open, next step",
+    pageOpened: "Page is open, next step",
+    copyBackup: "Can't find the menu? Copy the address",
+    copy: "Copy",
+    copied: "Copied ✓",
+    copyFail: "Could not copy. Type: chrome://extensions",
     pasteSteps: [
-      { key: "Ctrl + T", label: "Open a new tab" },
-      { key: "Ctrl + V", label: "Paste in the address bar" },
+      { key: "Ctrl + T", label: "New tab" },
+      { key: "Ctrl + V", label: "Paste" },
       { key: "Enter", label: "Press Enter" },
     ],
+    markDone: "Done, next step",
     waiting: "Waiting for the extension",
-    waitingHint: "This turns green by itself once installed, no refresh needed.",
     connectedTitle: "Extension connected!",
-    connectedBody: "Setup complete 🎉 Upload forms will auto-fill from now on, and you click Publish yourself.",
+    connectedBody: "Setup complete 🎉 Upload forms will auto-fill. You click Publish yourself.",
+    updateTitle: "Extension is connected",
+    updateBody: "Click the button to update it.",
+    updateButton: "Update",
+    updateDoneLines: [
+      "Folder updated ✓",
+      "Open Chrome's ⋮ menu → Extensions → Manage extensions.",
+      "Click the reload ⟳ icon on the Techwitpro card.",
+    ],
+    updateZipLines: [
+      "Extract the zip in Downloads.",
+      "Replace the old techwitpro-extension folder.",
+      "Open Chrome's ⋮ menu → Extensions → Manage extensions.",
+      "Click the reload ⟳ icon on the Techwitpro card.",
+    ],
     done: "Done",
     close: "Later",
     trouble: "Having trouble?",
-    markDone: "Done, next step",
     stepOf: (a: number, b: number) => `Step ${a} / ${b}`,
     stepsFolder: [
-      { title: "First, let's prepare the extension folder", body: "Click the button below and a folder picker will open. Select the Downloads folder, then click Allow if Chrome asks for permission. I'll create a folder named techwitpro-extension inside Downloads and place the files there. If you pick another empty folder, the files go directly into it. Either way I'll show you a picture of exactly which folder to select. No zip download, no extracting.", short: "Prepare the folder" },
-      { title: "Open Chrome's extensions page", body: "First copy the address. Then open a new tab, paste it in the address bar, and press Enter. When the page opens, click the button below.", short: "Open extensions page" },
-      { title: "Turn on Developer mode", body: "Turn on the Developer mode switch at the top right, exactly where the picture shows.", short: "Developer mode on" },
-      { title: "Click Load unpacked, select the folder", body: "Click Load unpacked and select the green folder shown in the picture below. Selecting the outer folder will not find the manifest. Select the folder itself, not a file inside it.", short: "Select the folder" },
-      { title: "That's it!", body: "This page detects the extension by itself. Just stay here, nothing else to do.", short: "Connected!" },
-    ],
+      {
+        title: "Prepare the folder",
+        short: "Prepare folder",
+        lines: [
+          "Click the button below.",
+          "Select the Downloads folder.",
+          "Click Select Folder.",
+          "Click Allow.",
+        ],
+      },
+      {
+        title: "Open the extensions page",
+        short: "Extensions page",
+        lines: [
+          "Click the ⋮ menu at Chrome's top right.",
+          "Click Extensions.",
+          "Click Manage extensions.",
+        ],
+      },
+      {
+        title: "Turn on Developer mode",
+        short: "Developer mode",
+        lines: ["Turn on the Developer mode switch at the top right."],
+      },
+      {
+        title: "Select the folder",
+        short: "Select folder",
+        lines: [
+          "Click the Load unpacked button.",
+          "Go to the Downloads folder.",
+          "Select the techwitpro-extension folder.",
+          "Click Select Folder.",
+        ],
+      },
+      {
+        title: "That's it!",
+        short: "Connected",
+        lines: ["Stay on this page.", "It turns green by itself."],
+      },
+    ] as Step[],
     stepsZip: [
-      { title: "First, download the zip file", body: "Click the button below and a zip file will download. That's all for this step.", short: "Download zip" },
-      { title: "Now extract the zip", body: "Right-click the downloaded zip file, click “Extract All...”, then Extract. A folder named techwitpro-extension will appear. When you see it, click the button below.", short: "Extract the zip" },
-      { title: "Open Chrome's extensions page", body: "First copy the address. Then open a new tab, paste it in the address bar, and press Enter. When the page opens, click the button below.", short: "Open extensions page" },
-      { title: "Turn on Developer mode", body: "Turn on the Developer mode switch at the top right, exactly where the picture shows.", short: "Developer mode on" },
-      { title: "Click Load unpacked, select the folder", body: "Click Load unpacked and select the extracted techwitpro-extension folder. The folder, not the zip file.", short: "Select the folder" },
-      { title: "That's it!", body: "This page detects the extension by itself. Just stay here, nothing else to do.", short: "Connected!" },
-    ],
-    faqsFolder: [
-      { q: "Why is it asking for Allow permission?", a: "Chrome asks your permission before a site can create a folder and place files. Clicking Allow only lets me create the techwitpro-extension folder and put its files there, nothing else." },
-      { q: "I selected the wrong folder?", a: "No problem. Click the first step's button again and select Downloads this time. At Load unpacked, select the green folder in the picture, not the outer one." },
-      { q: "“Manifest file is missing” error?", a: "You probably selected the outer folder; the manifest is in the folder inside it. Go back to Load unpacked and select the green folder in the picture. If it still fails, redo the first step to recreate the folder." },
-      { q: "Can't find the Developer mode switch?", a: "It is at the very top right of chrome://extensions. Maximize the Chrome window if you don't see it." },
-      { q: "Installed, but it doesn't say connected?", a: "Check the Techwitpro extension is switched on at chrome://extensions, then refresh this page once." },
-      { q: "How do I update the extension?", a: "Click the first step's button again and select the same folder as before; the files update themselves. Then click the reload icon at chrome://extensions." },
+      {
+        title: "Download the zip",
+        short: "Download zip",
+        lines: ["Click the button below.", "The zip downloads to Downloads."],
+      },
+      {
+        title: "Extract the zip",
+        short: "Extract zip",
+        lines: [
+          "Go to the Downloads folder.",
+          "Right-click the zip file.",
+          "Click Extract All, then Extract.",
+        ],
+      },
+      {
+        title: "Open the extensions page",
+        short: "Extensions page",
+        lines: [
+          "Click the ⋮ menu at Chrome's top right.",
+          "Click Extensions.",
+          "Click Manage extensions.",
+        ],
+      },
+      {
+        title: "Turn on Developer mode",
+        short: "Developer mode",
+        lines: ["Turn on the Developer mode switch at the top right."],
+      },
+      {
+        title: "Select the folder",
+        short: "Select folder",
+        lines: [
+          "Click the Load unpacked button.",
+          "Go to the Downloads folder.",
+          "Select the techwitpro-extension folder.",
+          "Click Select Folder.",
+        ],
+      },
+      {
+        title: "That's it!",
+        short: "Connected",
+        lines: ["Stay on this page.", "It turns green by itself."],
+      },
+    ] as Step[],
+    faqs: [
+      {
+        q: "Can't find the Downloads folder?",
+        a: "Downloads is on the left side of the folder window. Click it.",
+      },
+      {
+        q: "I didn't click Allow?",
+        a: "No problem. Click the button again. Select Downloads, then click Allow.",
+      },
+      {
+        q: "It doesn't say connected?",
+        a: "Check the Techwitpro extension is on at Manage extensions. Then refresh this page.",
+      },
     ],
     faqsZip: [
-      { q: "Can't find Extract All?", a: "Right-click the zip file. On Windows 11 you may need “Show more options” first, then “Extract All...”." },
-      { q: "Folder selection not working?", a: "Select the extracted techwitpro-extension folder itself, not the zip file and not a file inside the folder." },
-      { q: "“Manifest file is missing” error?", a: "Check if there is another techwitpro-extension folder inside the one you selected — if so, select the inner folder. Otherwise delete the old zip, download the latest zip from the dashboard, and extract again." },
-      { q: "Can't find the Developer mode switch?", a: "It is at the very top right of chrome://extensions. Maximize the Chrome window if you don't see it." },
-      { q: "Installed, but it doesn't say connected?", a: "Check the Techwitpro extension is switched on at chrome://extensions, then refresh this page once." },
-      { q: "How do I update the extension?", a: "Download and extract the new zip, replace the old folder, then click the reload icon at chrome://extensions." },
+      {
+        q: "Can't find the Downloads folder?",
+        a: "Downloads is on the left side of File Explorer. Click it.",
+      },
+      {
+        q: "Can't find Extract All?",
+        a: "Right-click the zip file. Click Show more options. Then you will see Extract All.",
+      },
+      {
+        q: "It doesn't say connected?",
+        a: "Check the Techwitpro extension is on at Manage extensions. Then refresh this page.",
+      },
     ],
   },
-} as const;
-
-type StepKind = "folder" | "download" | "extract" | "extensions" | "devmode" | "load" | "connected";
-const KINDS: Record<Mode, StepKind[]> = {
-  folder: ["folder", "extensions", "devmode", "load", "connected"],
-  zip: ["download", "extract", "extensions", "devmode", "load", "connected"],
 };
 
 function Illustration({ kind }: { kind: StepKind }) {
@@ -164,30 +356,33 @@ function Illustration({ kind }: { kind: StepKind }) {
       <circle cx="26" cy="22" r="5" className="fill-red-300" />
       <circle cx="44" cy="22" r="5" className="fill-amber-300" />
       <circle cx="62" cy="22" r="5" className="fill-emerald-400" />
+
       {kind === "folder" && (
         <>
-          {/* folder picker: Downloads highlighted */}
-          <rect x="30" y="52" width="150" height="106" rx="12" className="fill-surface stroke-border" strokeWidth="1" />
-          <rect x="40" y="62" width="130" height="24" rx="7" className="fill-surface-subtle" />
-          <text x="52" y="78" fontSize="12" className="fill-muted font-semibold">📁 Desktop</text>
-          <rect x="40" y="92" width="130" height="28" rx="7" className="fill-accent-soft" />
-          <text x="52" y="110" fontSize="12.5" className="fill-accent-strong font-bold">📁 Downloads</text>
-          <rect x="37" y="89" width="136" height="34" rx="9" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
-          <rect x="40" y="128" width="130" height="24" rx="7" className="fill-surface-subtle" />
-          <text x="52" y="144" fontSize="12" className="fill-muted font-semibold">📁 Documents</text>
-          {/* arrow to permission card */}
-          <path d="M188 105 h20 m0 0 l-7 -7 m7 7 l-7 7" className={`stroke-accent ${pulse}`} strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          {/* permission prompt with Allow highlighted */}
+          {/* Folder picker: Downloads + Select Folder highlighted */}
+          <rect x="24" y="48" width="168" height="118" rx="12" className="fill-surface stroke-border" strokeWidth="1" />
+          <rect x="34" y="58" width="148" height="22" rx="7" className="fill-surface-subtle" />
+          <text x="46" y="73" fontSize="12" className="fill-muted font-semibold">📁 Desktop</text>
+          <rect x="34" y="86" width="148" height="28" rx="7" className="fill-accent-soft" />
+          <text x="46" y="105" fontSize="13" className="fill-accent-strong font-bold">📁 Downloads</text>
+          <rect x="31" y="83" width="154" height="34" rx="9" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
+          <rect x="34" y="120" width="148" height="22" rx="7" className="fill-surface-subtle" />
+          <text x="46" y="135" fontSize="12" className="fill-muted font-semibold">📁 Documents</text>
+          <rect x="96" y="146" width="86" height="15" rx="7.5" className="fill-accent" />
+          <text x="139" y="157" textAnchor="middle" fontSize="9.5" className="fill-white font-bold">Select Folder</text>
+          {/* Arrow to Allow prompt */}
+          <path d="M198 105 h16 m0 0 l-6 -6 m6 6 l-6 6" className={`stroke-accent ${pulse}`} strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           <g className="animate-[assistFade_.6s_ease]">
-            <rect x="216" y="58" width="88" height="94" rx="12" className="fill-surface stroke-border" strokeWidth="1" />
-            <rect x="228" y="70" width="64" height="10" rx="5" className="fill-surface-subtle" />
-            <rect x="228" y="86" width="48" height="10" rx="5" className="fill-surface-subtle" />
-            <rect x="226" y="108" width="68" height="26" rx="13" className="fill-accent" />
-            <text x="260" y="125" textAnchor="middle" fontSize="13" className="fill-white font-bold">Allow</text>
-            <rect x="223" y="105" width="74" height="32" rx="15" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
+            <rect x="220" y="58" width="84" height="94" rx="12" className="fill-surface stroke-border" strokeWidth="1" />
+            <rect x="232" y="70" width="60" height="10" rx="5" className="fill-surface-subtle" />
+            <rect x="232" y="86" width="44" height="10" rx="5" className="fill-surface-subtle" />
+            <rect x="230" y="108" width="64" height="26" rx="13" className="fill-accent" />
+            <text x="262" y="125" textAnchor="middle" fontSize="13" className="fill-white font-bold">Allow</text>
+            <rect x="227" y="105" width="70" height="32" rx="15" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
           </g>
         </>
       )}
+
       {kind === "download" && (
         <>
           <circle cx="160" cy="86" r="30" className="fill-accent-soft" />
@@ -196,6 +391,7 @@ function Illustration({ kind }: { kind: StepKind }) {
           <text x="160" y="150" textAnchor="middle" fontSize="11" className="fill-foreground font-semibold">techwitpro-extension.zip</text>
         </>
       )}
+
       {kind === "extract" && (
         <>
           <rect x="44" y="62" width="52" height="64" rx="8" className="fill-amber-200" />
@@ -214,14 +410,33 @@ function Illustration({ kind }: { kind: StepKind }) {
           <text x="276" y="152" textAnchor="middle" fontSize="10" className="fill-muted font-semibold">folder</text>
         </>
       )}
+
       {kind === "extensions" && (
         <>
-          <rect x="86" y="12" width="216" height="20" rx="10" className={`fill-surface stroke-accent ${pulse}`} strokeWidth="2" />
-          <text x="100" y="26" fontSize="12.5" className="fill-foreground font-mono">chrome://extensions</text>
-          <rect x="40" y="64" width="240" height="30" rx="8" className="fill-surface-subtle/80" />
-          <rect x="40" y="108" width="170" height="30" rx="8" className="fill-surface-subtle/80" />
+          {/* Chrome toolbar with ⋮ highlighted */}
+          <rect x="86" y="12" width="190" height="20" rx="10" className="fill-surface stroke-border" strokeWidth="1" />
+          <circle cx="296" cy="16" r="2.2" className="fill-foreground" />
+          <circle cx="296" cy="22" r="2.2" className="fill-foreground" />
+          <circle cx="296" cy="28" r="2.2" className="fill-foreground" />
+          <rect x="284" y="6" width="24" height="32" rx="8" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2.5" strokeDasharray="5 4" />
+          {/* Dropdown: Extensions, then Manage extensions highlighted */}
+          <g className="animate-[assistFade_.6s_ease]">
+            <rect x="168" y="44" width="136" height="118" rx="12" className="fill-surface stroke-border" strokeWidth="1" />
+            <rect x="178" y="54" width="116" height="20" rx="6" className="fill-surface-subtle" />
+            <text x="188" y="68" fontSize="11.5" className="fill-muted font-semibold">New tab</text>
+            <rect x="178" y="80" width="116" height="24" rx="7" className="fill-accent-soft" />
+            <text x="188" y="96" fontSize="12" className="fill-accent-strong font-bold">Extensions</text>
+            <text x="284" y="96" fontSize="12" className="fill-accent-strong font-bold">›</text>
+            <rect x="178" y="110" width="116" height="24" rx="7" className="fill-accent" />
+            <text x="188" y="126" fontSize="11.5" className="fill-white font-bold">Manage extensions</text>
+            <rect x="175" y="107" width="122" height="30" rx="9" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
+            <rect x="178" y="140" width="84" height="14" rx="5" className="fill-surface-subtle" />
+          </g>
+          <rect x="36" y="64" width="104" height="28" rx="8" className="fill-surface-subtle/80" />
+          <rect x="36" y="104" width="104" height="28" rx="8" className="fill-surface-subtle/80" />
         </>
       )}
+
       {kind === "devmode" && (
         <>
           <text x="152" y="26" fontSize="13" className="fill-foreground font-semibold">Developer mode</text>
@@ -232,16 +447,29 @@ function Illustration({ kind }: { kind: StepKind }) {
           <rect x="40" y="108" width="240" height="30" rx="8" className="fill-surface-subtle/80" />
         </>
       )}
+
       {kind === "load" && (
         <>
-          <rect x="40" y="56" width="146" height="40" rx="20" className="fill-accent" />
-          <text x="113" y="81" textAnchor="middle" fontSize="15" className="fill-white font-bold">Load unpacked</text>
-          <rect x="33" y="49" width="160" height="54" rx="25" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2.5" strokeDasharray="6 4" />
-          <rect x="202" y="56" width="78" height="40" rx="20" className="fill-surface-subtle" />
-          <rect x="40" y="122" width="240" height="30" rx="8" className="fill-surface-subtle/80" />
-          <text x="54" y="142" fontSize="12.5" className="fill-muted font-mono">📁 techwitpro-extension</text>
+          {/* Folder picker: Downloads left, techwitpro-extension highlighted */}
+          <rect x="24" y="48" width="272" height="118" rx="12" className="fill-surface stroke-border" strokeWidth="1" />
+          <rect x="24" y="48" width="92" height="118" rx="12" className="fill-surface-subtle/60" />
+          <rect x="32" y="60" width="76" height="20" rx="6" className="fill-surface" />
+          <text x="40" y="74" fontSize="11" className="fill-muted font-semibold">Desktop</text>
+          <rect x="32" y="86" width="76" height="26" rx="7" className="fill-accent-soft" />
+          <text x="40" y="103" fontSize="11.5" className="fill-accent-strong font-bold">Downloads</text>
+          <rect x="29" y="83" width="82" height="32" rx="9" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2" strokeDasharray="5 4" />
+          <rect x="32" y="118" width="76" height="20" rx="6" className="fill-surface" />
+          <text x="40" y="132" fontSize="11" className="fill-muted font-semibold">Documents</text>
+          <rect x="128" y="62" width="156" height="34" rx="9" className="fill-accent-soft" />
+          <text x="140" y="84" fontSize="12.5" className="fill-accent-strong font-bold">📁 techwitpro-extension</text>
+          <rect x="125" y="59" width="162" height="40" rx="11" fill="none" className={`stroke-accent ${pulse}`} strokeWidth="2.5" strokeDasharray="6 4" />
+          <rect x="128" y="106" width="120" height="22" rx="7" className="fill-surface-subtle" />
+          <text x="140" y="121" fontSize="11.5" className="fill-muted font-semibold">📁 other-folder</text>
+          <rect x="196" y="140" width="88" height="18" rx="9" className="fill-accent" />
+          <text x="240" y="153" textAnchor="middle" fontSize="10.5" className="fill-white font-bold">Select Folder</text>
         </>
       )}
+
       {kind === "connected" && (
         <>
           <circle cx="160" cy="104" r="38" className="fill-emerald-500" />
@@ -253,52 +481,6 @@ function Illustration({ kind }: { kind: StepKind }) {
   );
 }
 
-function FolderTree({
-  parts,
-  title,
-  selectLabel,
-  notLabel,
-}: {
-  parts: string[];
-  title: string;
-  selectLabel: string;
-  notLabel: string;
-}) {
-  if (parts.length === 0) return null;
-  return (
-    <div className="mt-4 max-w-lg animate-[assistFade_.45s_ease] rounded-3xl border border-border/80 bg-surface/80 p-4 shadow-sm">
-      <p className="text-[13px] font-extrabold text-muted">{title}</p>
-      <div className="mt-2.5 space-y-1.5">
-        {parts.map((part, i) => {
-          const isTarget = i === parts.length - 1;
-          return (
-            <div
-              key={`${part}-${i}`}
-              style={{ marginLeft: `${i * 26}px` }}
-              className={`flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2.5 font-mono text-sm font-bold ${
-                isTarget
-                  ? "bg-emerald-500/12 text-emerald-700 ring-2 ring-emerald-500/50"
-                  : "bg-surface-subtle/80 text-muted"
-              }`}
-            >
-              <span>{i > 0 ? "└ 📁" : "📁"} {part}</span>
-              {isTarget ? (
-                <span className="rounded-full bg-emerald-500 px-2.5 py-0.5 font-sans text-[11px] font-extrabold text-white">
-                  ✓ {selectLabel}
-                </span>
-              ) : (
-                <span className="rounded-full bg-red-500/10 px-2.5 py-0.5 font-sans text-[11px] font-extrabold text-red-500">
-                  ✕ {notLabel}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export function InstallExtensionDialog({
   dialogRef,
   connected,
@@ -307,26 +489,26 @@ export function InstallExtensionDialog({
   connected: boolean;
 }) {
   const [lang, setLang] = useState<Lang>("bn");
-  const [modeChoice, setModeChoice] = useState<Mode | null>(null);
   const folderSupported = useSyncExternalStore(
     () => () => {},
     () => supportsDirectFolderInstall(),
     () => false,
   );
-  const mode: Mode = modeChoice ?? (folderSupported ? "folder" : "zip");
+  const kinds: StepKind[] = folderSupported
+    ? ["folder", "extensions", "devmode", "load", "connected"]
+    : ["download", "extract", "extensions", "devmode", "load", "connected"];
   const [done, setDone] = useState<boolean[]>(Array(6).fill(false));
   const [active, setActive] = useState(0);
   const [downloaded, setDownloaded] = useState(false);
+  const [showCopyBackup, setShowCopyBackup] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
   const [folderState, setFolderState] = useState<FolderState>("idle");
-  const [folderLocation, setFolderLocation] = useState("");
-  const [folderPathParts, setFolderPathParts] = useState<string[]>([]);
+  const [justInstalled, setJustInstalled] = useState(false);
   const wasConnectedRef = useRef(connected);
   const t = TEXT[lang];
-  const steps = mode === "folder" ? t.stepsFolder : t.stepsZip;
-  const faqs = mode === "folder" ? t.faqsFolder : t.faqsZip;
-  const kinds = KINDS[mode];
+  const steps = folderSupported ? t.stepsFolder : t.stepsZip;
+  const faqs = folderSupported ? t.faqs : t.faqsZip;
   const total = steps.length;
   const kind = kinds[Math.min(active, total - 1)];
 
@@ -345,14 +527,14 @@ export function InstallExtensionDialog({
   }, [connected]);
 
   useEffect(() => {
-    if (connected && !wasConnectedRef.current) {
+    if (connected && !wasConnectedRef.current && dialogRef.current?.open) {
+      setJustInstalled(true);
       setDone(Array(6).fill(true));
       setActive(total - 1);
       const dialog = dialogRef.current;
-      if (dialog?.open) {
-        const id = window.setTimeout(() => dialog.close(), 3500);
-        return () => window.clearTimeout(id);
-      }
+      const id = window.setTimeout(() => dialog.close(), 3500);
+      wasConnectedRef.current = connected;
+      return () => window.clearTimeout(id);
     }
     wasConnectedRef.current = connected;
   }, [connected, dialogRef, total]);
@@ -363,32 +545,29 @@ export function InstallExtensionDialog({
   };
   const doneCount = done.slice(0, total).filter(Boolean).length;
 
-  const switchMode = (next: Mode) => {
-    setModeChoice(next);
+  const resetOnClose = () => {
+    setJustInstalled(false);
     setDone(Array(6).fill(false));
     setActive(0);
     setDownloaded(false);
+    setShowCopyBackup(false);
     setCopied(false);
     setCopyError(false);
     setFolderState("idle");
-    setFolderLocation("");
-    setFolderPathParts([]);
   };
 
-  const handleFolder = async () => {
+  const handleFolder = async (advance: boolean) => {
     setFolderState("writing");
     try {
       const picked = await pickInstallFolder();
       const files = await fetchExtensionFiles();
-      const { location, pathParts } = await writeExtensionFolder(picked, files);
-      setFolderLocation(location);
-      setFolderPathParts(pathParts);
+      await writeExtensionFolder(picked, files);
       setFolderState("done");
-      window.setTimeout(() => complete(0), 1400);
+      if (advance) window.setTimeout(() => complete(0), 1200);
     } catch (err) {
-      const name = err instanceof DOMException ? err.name : "";
-      if (name === "AbortError") setFolderState("cancelled");
-      else if (name === "NotAllowedError") setFolderState("denied");
+      if (err instanceof WrongFolderError) setFolderState("wrong");
+      else if (err instanceof DOMException && err.name === "AbortError") setFolderState("cancelled");
+      else if (err instanceof DOMException && err.name === "NotAllowedError") setFolderState("denied");
       else setFolderState("error");
     }
   };
@@ -408,11 +587,22 @@ export function InstallExtensionDialog({
   const confirmBtn =
     "rounded-full bg-emerald-500 px-7 py-3.5 text-[15px] font-bold text-white shadow-md shadow-emerald-500/25 transition hover:bg-emerald-600 active:scale-[0.98] animate-[assistFade_.4s_ease]";
   const quietLink = "text-[13px] font-bold text-muted underline-offset-4 transition hover:text-accent hover:underline";
+  const folderMessage =
+    folderState === "wrong"
+      ? t.folderWrong
+      : folderState === "cancelled"
+        ? t.folderCancelled
+        : folderState === "denied"
+          ? t.folderDenied
+          : folderState === "error"
+            ? t.folderError
+            : null;
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby="install-ext-title"
+      onClose={resetOnClose}
       {...({ closedby: "any" } as Record<string, string>)}
       className="nice-scroll m-auto max-h-[94dvh] w-[min(94vw,56rem)] overflow-y-auto rounded-[1.75rem] border border-border/70 bg-surface p-0 text-foreground shadow-xl shadow-foreground/10"
     >
@@ -439,11 +629,48 @@ export function InstallExtensionDialog({
           </div>
         </div>
 
-        {connected ? (
+        {connected && justInstalled ? (
           <div className="animate-[assistFade_.5s_ease] py-12 text-center">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-4xl font-bold text-white shadow-lg shadow-emerald-500/25">✓</div>
             <p className="mt-5 text-2xl font-extrabold text-emerald-600">{t.connectedTitle}</p>
             <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-muted">{t.connectedBody}</p>
+          </div>
+        ) : connected ? (
+          <div className="animate-[assistFade_.5s_ease] py-10 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-3xl font-bold text-white shadow-lg shadow-emerald-500/25">✓</div>
+            <p className="mt-4 text-2xl font-extrabold text-emerald-600">{t.updateTitle}</p>
+            <p className="mt-1.5 text-[15px] text-muted">{t.updateBody}</p>
+            <p className="mx-auto mt-4 w-fit rounded-full bg-surface-subtle px-4 py-2 font-mono text-sm font-bold">{t.pathChip}</p>
+            <div className="mt-6">
+              {folderSupported ? (
+                <button type="button" onClick={() => handleFolder(false)}
+                  disabled={folderState === "writing" || folderState === "done"}
+                  className={folderState === "done" ? confirmBtn : primaryBtn}>
+                  {folderState === "writing" ? t.folderWriting : folderState === "done" ? t.folderDone : `📁 ${t.updateButton}`}
+                </button>
+              ) : (
+                <a href="/techwitpro-extension.zip" download
+                  onClick={() => setDownloaded(true)}
+                  className={`inline-block ${downloaded ? confirmBtn : primaryBtn}`}>
+                  {downloaded ? t.downloaded : `⬇ ${t.updateButton}`}
+                </a>
+              )}
+            </div>
+            {folderMessage && (
+              <p className="mx-auto mt-4 max-w-md animate-[assistFade_.4s_ease] rounded-2xl bg-amber-400/10 px-4 py-3 text-sm font-semibold text-amber-700">
+                {folderMessage}
+              </p>
+            )}
+            {((folderSupported && folderState === "done") || (!folderSupported && downloaded)) && (
+              <ol className="mx-auto mt-6 max-w-md space-y-2 text-left">
+                {(folderSupported ? t.updateDoneLines : t.updateZipLines).map((line, i) => (
+                  <li key={line} className="flex items-start gap-2.5 text-[15px] font-semibold">
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-extrabold text-accent-strong">{i + 1}</span>
+                    {line}
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         ) : (
           <>
@@ -459,7 +686,7 @@ export function InstallExtensionDialog({
               {/* Timeline */}
               <ol className="space-y-0.5">
                 {steps.map((step, i) => (
-                  <li key={`${mode}-${i}`}>
+                  <li key={i}>
                     <button type="button" onClick={() => setActive(i)}
                       className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition ${i === active ? "bg-accent-soft" : "hover:bg-surface-subtle/70"}`}>
                       <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold transition ${done[i] ? "bg-emerald-500 text-white" : i === active ? "bg-accent text-white" : "bg-surface-subtle text-muted"}`}>
@@ -473,66 +700,44 @@ export function InstallExtensionDialog({
                 ))}
               </ol>
 
-              {/* Stage */}
-              <div key={`${mode}-${active}`} className="animate-[assistFade_.4s_ease]">
+              {/* Stage: one step, one action */}
+              <div key={active} className="animate-[assistFade_.4s_ease]">
                 <Illustration kind={kind} />
                 <h2 className="mt-6 text-xl font-extrabold tracking-[-0.01em]">{steps[active].title}</h2>
-                <p className="mt-1.5 max-w-lg text-[15px] leading-relaxed text-muted">{steps[active].body}</p>
-                {kind === "load" && mode === "folder" && (
-                  <FolderTree
-                    parts={folderPathParts}
-                    title={t.folderTreeTitle}
-                    selectLabel={t.selectThisFolder}
-                    notLabel={t.notThisFolder}
-                  />
+                <ol className="mt-3 space-y-2">
+                  {steps[active].lines.map((line, i) => (
+                    <li key={line} className="flex items-start gap-2.5 text-[15px] font-semibold leading-relaxed">
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-extrabold text-accent-strong">{i + 1}</span>
+                      {line}
+                    </li>
+                  ))}
+                </ol>
+                {(kind === "folder" || kind === "load" || kind === "extract") && (
+                  <p className="mt-4 w-fit rounded-full bg-surface-subtle px-4 py-2 font-mono text-sm font-bold">{t.pathChip}</p>
                 )}
 
                 <div className="mt-6">
                   {kind === "folder" && (
                     <div className="space-y-4">
-                      <div className="flex flex-wrap items-center gap-4">
-                        <button type="button" onClick={handleFolder}
-                          disabled={folderState === "writing" || folderState === "done"}
-                          className={folderState === "done" ? confirmBtn : primaryBtn}>
-                          {folderState === "writing"
-                            ? t.folderWriting
-                            : folderState === "done"
-                              ? t.folderDone(folderLocation)
-                              : `📁 ${t.folderReady}`}
-                        </button>
-                        <button type="button" onClick={() => switchMode("zip")} className={quietLink}>
-                          {t.useZip}
-                        </button>
-                      </div>
-                      {folderState === "done" && (
-                        <FolderTree
-                          parts={folderPathParts}
-                          title={t.folderTreeTitle}
-                          selectLabel={t.selectThisFolder}
-                          notLabel={t.notThisFolder}
-                        />
-                      )}
-                      {(folderState === "cancelled" || folderState === "denied" || folderState === "error") && (
+                      <button type="button" onClick={() => handleFolder(true)}
+                        disabled={folderState === "writing" || folderState === "done"}
+                        className={folderState === "done" ? confirmBtn : primaryBtn}>
+                        {folderState === "writing" ? t.folderWriting : folderState === "done" ? t.folderDone : `📁 ${t.folderButton}`}
+                      </button>
+                      {folderMessage && (
                         <p className="max-w-lg animate-[assistFade_.4s_ease] rounded-2xl bg-amber-400/10 px-4 py-3 text-sm font-semibold leading-relaxed text-amber-700">
-                          {folderState === "cancelled" ? t.folderCancelled : folderState === "denied" ? t.folderDenied : t.folderError}
+                          {folderMessage}
                         </p>
                       )}
                     </div>
                   )}
 
                   {kind === "download" && (
-                    <div className="flex flex-wrap items-center gap-4">
-                      <a href="/techwitpro-extension.zip" download
-                        onClick={() => { setDownloaded(true); complete(active); }}
-                        className={`inline-block ${primaryBtn} ${downloaded ? "!bg-emerald-500 shadow-emerald-500/25" : ""}`}>
-                        {downloaded ? t.downloaded : `⬇ ${t.download}`}
-                      </a>
-                      {folderSupported && (
-                        <button type="button" onClick={() => switchMode("folder")} className={quietLink}>
-                          {t.useFolder}
-                        </button>
-                      )}
-                    </div>
+                    <a href="/techwitpro-extension.zip" download
+                      onClick={() => { setDownloaded(true); complete(active); }}
+                      className={`inline-block ${primaryBtn} ${downloaded ? "!bg-emerald-500 shadow-emerald-500/25" : ""}`}>
+                      {downloaded ? t.downloaded : `⬇ ${t.downloadButton}`}
+                    </a>
                   )}
 
                   {kind === "extract" && (
@@ -543,33 +748,39 @@ export function InstallExtensionDialog({
 
                   {kind === "extensions" && (
                     <div className="space-y-5">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <code className="rounded-xl bg-surface-subtle px-4 py-3 font-mono text-[15px] font-semibold">chrome://extensions</code>
-                        <button type="button" onClick={handleCopy}
-                          className={copied ? confirmBtn : primaryBtn}>
-                          {copied ? t.copied : t.copy}
-                        </button>
-                        {copyError && <span className="text-sm font-semibold text-red-500">{t.copyFail}</span>}
-                      </div>
-
-                      {copied && (
-                        <div className="animate-[assistFade_.45s_ease] space-y-4">
-                          <ol className="flex flex-wrap items-stretch gap-2.5">
-                            {t.pasteSteps.map((s, i) => (
-                              <li key={s.key} className="flex items-center gap-2.5">
-                                <div className="rounded-2xl border border-border/80 bg-surface px-4 py-3 text-center shadow-sm animate-[assistFade_.45s_ease]" style={{ animationDelay: `${i * 0.15}s` }}>
-                                  <kbd className="rounded-lg bg-surface-subtle px-2.5 py-1 font-mono text-[13px] font-bold">{s.key}</kbd>
-                                  <p className="mt-1.5 text-[13px] font-semibold text-muted">{s.label}</p>
-                                </div>
-                                {i < t.pasteSteps.length - 1 && <span className="text-muted">→</span>}
-                              </li>
-                            ))}
-                          </ol>
-                          <button type="button" onClick={() => complete(active)} className={confirmBtn}>
-                            {t.openedDone} →
+                      <button type="button" onClick={() => complete(active)} className={confirmBtn}>
+                        {t.pageOpened} →
+                      </button>
+                      <div>
+                        {!showCopyBackup ? (
+                          <button type="button" onClick={() => setShowCopyBackup(true)} className={quietLink}>
+                            {t.copyBackup}
                           </button>
-                        </div>
-                      )}
+                        ) : (
+                          <div className="animate-[assistFade_.4s_ease] space-y-4">
+                            <div className="flex flex-wrap items-center gap-3">
+                              <code className="rounded-xl bg-surface-subtle px-4 py-3 font-mono text-[15px] font-semibold">chrome://extensions</code>
+                              <button type="button" onClick={handleCopy} className={copied ? confirmBtn : primaryBtn}>
+                                {copied ? t.copied : t.copy}
+                              </button>
+                              {copyError && <span className="text-sm font-semibold text-red-500">{t.copyFail}</span>}
+                            </div>
+                            {copied && (
+                              <ol className="flex flex-wrap items-stretch gap-2.5">
+                                {t.pasteSteps.map((s, i) => (
+                                  <li key={s.key} className="flex items-center gap-2.5">
+                                    <div className="rounded-2xl border border-border/80 bg-surface px-4 py-3 text-center shadow-sm animate-[assistFade_.45s_ease]" style={{ animationDelay: `${i * 0.15}s` }}>
+                                      <kbd className="rounded-lg bg-surface-subtle px-2.5 py-1 font-mono text-[13px] font-bold">{s.key}</kbd>
+                                      <p className="mt-1.5 text-[13px] font-semibold text-muted">{s.label}</p>
+                                    </div>
+                                    {i < t.pasteSteps.length - 1 && <span className="text-muted">→</span>}
+                                  </li>
+                                ))}
+                              </ol>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -593,15 +804,11 @@ export function InstallExtensionDialog({
               </div>
             </div>
 
-            {/* Footer */}
-            <div className="mt-9 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-5">
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-muted">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-amber-400" />
-                {t.waitingHint}
-              </p>
-              <details className="group relative w-full sm:w-auto">
+            {/* Help: 3 short answers only */}
+            <div className="mt-9 border-t border-border/70 pt-5">
+              <details className="group relative">
                 <summary className="cursor-pointer list-none text-[13px] font-bold text-accent hover:underline">{t.trouble}</summary>
-                <div className="nice-scroll mt-3 max-h-56 space-y-4 overflow-y-auto pr-2 sm:absolute sm:bottom-8 sm:right-0 sm:w-96 sm:rounded-3xl sm:border sm:border-border/80 sm:bg-surface sm:p-6 sm:shadow-xl sm:shadow-foreground/10">
+                <div className="nice-scroll mt-3 max-h-56 space-y-4 overflow-y-auto pr-2 sm:absolute sm:bottom-8 sm:left-0 sm:w-96 sm:rounded-3xl sm:border sm:border-border/80 sm:bg-surface sm:p-6 sm:shadow-xl sm:shadow-foreground/10">
                   {faqs.map((faq) => (
                     <div key={faq.q}>
                       <p className="text-sm font-bold">{faq.q}</p>

@@ -2,12 +2,9 @@ import { GoogleGenAI } from "@google/genai";
 import { CAPTION_PROMPT } from "@/lib/caption-prompt";
 import { captionResponseSchema, type CaptionResponse } from "@/lib/schemas";
 
-const GEMINI_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-2.5-flash-lite",
-] as const;
+const GEMINI_MODELS = ["gemini-3.5-flash-lite"] as const;
 
-const MAX_ATTEMPTS_PER_MODEL = 2;
+const MAX_ATTEMPTS_PER_MODEL = 3;
 const BASE_RETRY_DELAY_MS = 800;
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -120,7 +117,7 @@ async function generateWithRetryAndFallback(
       ? lastError.message
       : "Gemini service is temporarily unavailable.";
   throw new Error(
-    `Gemini vision analysis failed after retries and model fallback: ${message}`
+    `Gemini vision analysis failed after retries: ${message}`
   );
 }
 

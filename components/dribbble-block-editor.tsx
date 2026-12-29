@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import {
+  arrangeBlocksInGaps,
   createBlockId,
   EDITABLE_BLOCK_TYPES,
   FIXED_BLOCK_TYPES,
@@ -42,6 +43,35 @@ function renderInlineBold(text: string): ReactNode[] {
   });
 }
 
+/** Renders text paragraphs with optional standalone `---` divider lines. */
+function renderRichBody(body: string, className = "space-y-3"): ReactNode {
+  const segments = body
+    .split(/\r?\n[ \t]*-{3,}[ \t]*\r?\n/)
+    .map((seg) => seg.trim())
+    .filter(Boolean);
+
+  return (
+    <div className={className}>
+      {segments.map((segment, sIdx) => (
+        <div key={sIdx} className="space-y-3">
+          {sIdx > 0 && (
+            <hr className="my-1 w-48 border-0 border-t border-foreground/75" />
+          )}
+          {segment
+            .split(/\n{2,}/)
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .map((para, pIdx) => (
+              <p key={pIdx} className="leading-[1.7]">
+                {renderInlineBold(para)}
+              </p>
+            ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 interface DribbbleBlockEditorProps {
   blocks: PostBlock[];
   assets: PostAsset[];
@@ -64,6 +94,9 @@ export function DribbbleBlockEditor({
 
   const assetMap = new Map(assets.map((asset) => [asset.id, asset]));
   const activeBlocks = blocks.filter((b) => b.enabled);
+  const mediaBlockCount = blocks.filter(
+    (b) => b.type === "image" || b.type === "video"
+  ).length;
 
   const reorder = (sourceId: string, targetId: string) => {
     if (sourceId === targetId) return;
@@ -160,35 +193,48 @@ export function DribbbleBlockEditor({
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Block editor mode"
-          className="inline-flex rounded-full border border-border bg-surface-subtle p-0.5"
-        >
-          <button
-            type="button"
-            aria-pressed={mode === "edit"}
-            onClick={() => setMode("edit")}
-            className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
-              mode === "edit"
-                ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(13_12_34/0.08)]"
-                : "text-muted hover:text-foreground"
-            }`}
+        <div className="flex flex-wrap items-center gap-2">
+          {mediaBlockCount >= 2 && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onChange(arrangeBlocksInGaps(blocks))}
+              title="Distribute images between Greeting, Work Inquiries, and Open for Projects"
+              className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold text-foreground transition hover:border-[#ea4c89] hover:text-accent-strong disabled:opacity-50"
+            >
+              Place images in gaps
+            </button>
+          )}
+          <div
+            role="group"
+            aria-label="Block editor mode"
+            className="inline-flex rounded-full border border-border bg-surface-subtle p-0.5"
           >
-            Edit Blocks
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "preview"}
-            onClick={() => setMode("preview")}
-            className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
-              mode === "preview"
-                ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(13_12_34/0.08)]"
-                : "text-muted hover:text-foreground"
-            }`}
-          >
-            Shot Preview
-          </button>
+            <button
+              type="button"
+              aria-pressed={mode === "edit"}
+              onClick={() => setMode("edit")}
+              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+                mode === "edit"
+                  ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(13_12_34/0.08)]"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              Edit Blocks
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "preview"}
+              onClick={() => setMode("preview")}
+              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+                mode === "preview"
+                  ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(13_12_34/0.08)]"
+                  : "text-muted hover:text-foreground"
+              }`}
+            >
+              Shot Preview
+            </button>
+          </div>
         </div>
       </div>
 
@@ -268,14 +314,22 @@ export function DribbbleBlockEditor({
                 );
               }
 
-              if (
-                block.type === "fixed-greeting" ||
-                block.type === "fixed-open-for-projects"
-              ) {
+              if (block.type === "fixed-greeting") {
                 return (
                   <h4
                     key={block.id}
-                    className="pt-1 text-center text-xl font-bold tracking-[-0.02em] text-foreground"
+                    className="mx-auto max-w-xl pt-1 text-left text-2xl font-extrabold tracking-[-0.02em] text-foreground"
+                  >
+                    {fixedDef?.heading}
+                  </h4>
+                );
+              }
+
+              if (block.type === "fixed-open-for-projects") {
+                return (
+                  <h4
+                    key={block.id}
+                    className="pt-2 text-center text-2xl font-extrabold tracking-[-0.02em] text-foreground"
                   >
                     {fixedDef?.heading}
                   </h4>
@@ -286,35 +340,45 @@ export function DribbbleBlockEditor({
                 return (
                   <div
                     key={block.id}
-                    className="space-y-2 rounded-2xl border border-border bg-surface p-5 text-center"
+                    className="mx-auto max-w-xl space-y-3 rounded-2xl border border-border bg-surface p-6 text-left"
                   >
-                    <h4 className="text-base font-bold text-foreground">
+                    <h4 className="text-xl font-extrabold tracking-[-0.02em] text-foreground">
                       {fixedDef?.heading}
                     </h4>
-                    <p className="mx-auto max-w-md text-sm leading-relaxed text-muted">
-                      {fixedDef?.body}
-                    </p>
+                    <div className="text-[15px] text-foreground/85">
+                      {renderRichBody(fixedDef?.body || "", "space-y-3")}
+                    </div>
                   </div>
                 );
               }
 
               if (block.type === "fixed-profile-links") {
+                const links = fixedDef?.links ?? [];
                 return (
-                  <div key={block.id} className="space-y-3 text-center">
-                    <h4 className="text-base font-bold text-foreground">
+                  <div key={block.id} className="space-y-3 pb-2 text-center">
+                    <h4 className="text-base font-extrabold text-foreground">
                       {fixedDef?.heading}
                     </h4>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      {(fixedDef?.links ?? []).map((link) => (
-                        <a
-                          key={link.url}
-                          href={link.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded-full border border-border bg-surface px-4 py-1.5 text-xs font-semibold text-foreground transition hover:border-[#ea4c89] hover:text-accent-strong"
-                        >
-                          {link.label}
-                        </a>
+                    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 text-sm font-bold text-foreground">
+                      {links.map((link, lIdx) => (
+                        <span key={link.url} className="inline-flex items-center gap-2">
+                          {lIdx > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="font-semibold text-foreground/60"
+                            >
+                              ||
+                            </span>
+                          )}
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline decoration-[#ea4c89] decoration-2 underline-offset-4 transition hover:text-accent-strong"
+                          >
+                            {link.label}
+                          </a>
+                        </span>
                       ))}
                     </div>
                   </div>
@@ -492,7 +556,9 @@ export function DribbbleBlockEditor({
                       </p>
                     )}
                     {fixedDef.body && (
-                      <p className="leading-relaxed">{fixedDef.body}</p>
+                      <div className="text-foreground/80">
+                        {renderRichBody(fixedDef.body, "space-y-2")}
+                      </div>
                     )}
                     {fixedDef.links && fixedDef.links.length > 0 && (
                       <ul className="space-y-1 pt-0.5">

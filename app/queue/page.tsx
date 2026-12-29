@@ -122,7 +122,7 @@ export default function QueuePage() {
           <p className="text-sm text-muted">
             {isLoading
               ? "Loading your generated shots…"
-              : `${posts.length} shot${posts.length === 1 ? "" : "s"} in your studio queue. Select any card to review, edit blocks, and approve.`}
+              : `${posts.length} shot${posts.length === 1 ? "" : "s"} in your studio queue. Select any card to edit blocks, upload, or delete.`}
           </p>
         </div>
 

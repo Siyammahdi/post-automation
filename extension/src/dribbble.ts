@@ -225,10 +225,9 @@
   }
 
   /**
-   * Builds expected top-level block order matching the single-ProseMirror append mode:
-   * consecutive text/heading slots collapse into ONE `text` block target.
-   * e.g. Korva [top video, image, greeting, desc, inquiries, open, profiles, footer video]
-   *   -> [video(top), image(cover), text(greeting+...), video(footer)].
+   * Builds expected top-level block order 1-to-1 with execution slots
+   * (skipping optional dividers) so separate text blocks such as
+   * Greeting+Description, Work Inquiries, and Open+Profiles stay distinct.
    */
   function buildExpectedBlockSpecs(
     blocks: TechwitproResolvedBlock[]
@@ -253,17 +252,12 @@
           .trim()
           .slice(0, 20)
           .toLowerCase();
-        const prev = expected[expected.length - 1];
-        if (prev && prev.kind === "text") {
-          prev.label = `${prev.label} + ${block.label || block.type}`;
-        } else {
-          expected.push({
-            slot,
-            kind: "text",
-            label: block.label || block.type,
-            needle,
-          });
-        }
+        expected.push({
+          slot,
+          kind: "text",
+          label: block.label || block.type,
+          needle,
+        });
       }
     });
     return expected;
@@ -322,18 +316,75 @@
     );
   }
 
-  function findInsertBlockButton(): HTMLElement | null {
-    const buttons = Array.from(
+  function findInsertBlockButtons(): HTMLElement[] {
+    return Array.from(
       document.querySelectorAll<HTMLElement>('button, [role="button"]')
-    ).filter((el) => {
-      if (isInsideExtensionOverlay(el) || !TechwitproExt.isVisible(el)) {
-        return false;
-      }
-      const text = normalizeText(el.textContent);
-      const aria = normalizeText(el.getAttribute("aria-label"));
-      return text === "insert block" || aria === "insert block";
-    });
+    )
+      .filter((el) => {
+        if (isInsideExtensionOverlay(el) || !TechwitproExt.isVisible(el)) {
+          return false;
+        }
+        const text = normalizeText(el.textContent);
+        const aria = normalizeText(el.getAttribute("aria-label"));
+        return text === "insert block" || aria === "insert block";
+      })
+      .sort(
+        (a, b) =>
+          a.getBoundingClientRect().top - b.getBoundingClientRect().top
+      );
+  }
+
+  function findInsertBlockButton(): HTMLElement | null {
+    const buttons = findInsertBlockButtons();
     return buttons[buttons.length - 1] || null;
+  }
+
+  function getAllProseMirrorEditors(): HTMLElement[] {
+    return Array.from(
+      document.querySelectorAll<HTMLElement>(TIPTAP_SELECTOR)
+    ).filter((el) => !isInsideExtensionOverlay(el));
+  }
+
+  function getAllEditableCount(): number {
+    return Array.from(
+      document.querySelectorAll<HTMLElement>('[contenteditable="true"], [contenteditable=""]')
+    ).filter((el) => !isInsideExtensionOverlay(el) && el.id !== "title").length;
+  }
+
+  function blurActiveProseMirrorEditor(): void {
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active.closest(TIPTAP_SELECTOR)) {
+      try {
+        active.blur();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  async function waitForNewProseMirrorEditor(
+    seenSet: Set<HTMLElement>,
+    timeoutMs: number
+  ): Promise<{ editor: HTMLElement | null; index: number; total: number }> {
+    const start = Date.now();
+    while (Date.now() - start <= timeoutMs) {
+      const current = getAllProseMirrorEditors();
+      const newIdx = current.findIndex((el) => !seenSet.has(el));
+      if (newIdx !== -1) {
+        return {
+          editor: current[newIdx],
+          index: newIdx,
+          total: current.length,
+        };
+      }
+      await TechwitproExt.sleep(150);
+    }
+    const finalEditors = getAllProseMirrorEditors();
+    return {
+      editor: null,
+      index: -1,
+      total: finalEditors.length,
+    };
   }
 
   function detectPageState(): 1 | 2 {
@@ -513,10 +564,7 @@
     expectStrong: boolean;
     expectLink: boolean;
   } {
-    if (
-      block.type === "fixed-greeting" ||
-      block.type === "fixed-open-for-projects"
-    ) {
+    if (block.type === "fixed-greeting") {
       const clean = TechwitproExt.stripMarkdownBold(block.heading || "");
       return {
         plainText: clean,
@@ -527,14 +575,38 @@
       };
     }
 
-    if (block.type === "fixed-work-inquiries") {
-      const h = TechwitproExt.stripMarkdownBold(block.heading || "Work Inquiries");
-      const b = TechwitproExt.stripMarkdownBold(block.body || "");
+    if (block.type === "fixed-open-for-projects") {
+      const clean = TechwitproExt.stripMarkdownBold(block.heading || "");
       return {
-        plainText: [h, "", b].join("\n").trim(),
-        html: `<h2>${TechwitproExt.escapeHtml(h)}</h2><p>${TechwitproExt.escapeHtml(b)}</p>`,
+        plainText: clean,
+        html: `<h2 style="text-align:center">${TechwitproExt.escapeHtml(clean)}</h2>`,
         expectHeading: true,
         expectStrong: false,
+        expectLink: false,
+      };
+    }
+
+    if (block.type === "fixed-work-inquiries") {
+      const h = TechwitproExt.stripMarkdownBold(
+        block.heading || "Work Inquiries ↓"
+      );
+      const rawBody = block.body || "";
+      const bodySegments = rawBody
+        .split(/\r?\n[ \t]*-{3,}[ \t]*\r?\n/)
+        .map((seg) => seg.trim())
+        .filter(Boolean);
+      const bodyHtml = bodySegments
+        .map((seg) => TechwitproExt.markdownToHtml(seg, false))
+        // Dribbble's TipTap editor strips <hr>; underscore rule matches Techwitpro's LittleCare shot.
+        .join("<p>_______________________________</p>");
+      const bodyPlain = bodySegments
+        .map((seg) => TechwitproExt.stripMarkdownBold(seg))
+        .join("\n_______________________________\n");
+      return {
+        plainText: [h, "", bodyPlain].join("\n").trim(),
+        html: `<h2>${TechwitproExt.escapeHtml(h)}</h2>${bodyHtml}`,
+        expectHeading: true,
+        expectStrong: /\*\*[^*]+\*\*/.test(rawBody),
         expectLink: false,
       };
     }
@@ -544,19 +616,19 @@
         block.heading || "Let's Check Our Other Dribbble Profiles"
       );
       const links = Array.isArray(block.links) ? block.links : [];
-      const plainText = [
-        h,
-        ...links.map((l) => `${TechwitproExt.stripMarkdownBold(l.label)}: ${l.url}`),
-      ].join("\n");
-      const itemsHtml = links
+      const linkLabels = links.map((l) =>
+        TechwitproExt.stripMarkdownBold(l.label)
+      );
+      const plainText = [h, linkLabels.join(" || ")].filter(Boolean).join("\n");
+      const linksHtml = links
         .map(
           (l) =>
-            `<li><a href="${TechwitproExt.escapeHtml(l.url)}">${TechwitproExt.escapeHtml(TechwitproExt.stripMarkdownBold(l.label))}</a></li>`
+            `<a href="${TechwitproExt.escapeHtml(l.url)}">${TechwitproExt.escapeHtml(TechwitproExt.stripMarkdownBold(l.label))}</a>`
         )
-        .join("");
+        .join(" || ");
       return {
         plainText,
-        html: `<h2>${TechwitproExt.escapeHtml(h)}</h2><ul>${itemsHtml}</ul>`,
+        html: `<h2 style="text-align:center">${TechwitproExt.escapeHtml(h)}</h2><p style="text-align:center">${linksHtml}</p>`,
         expectHeading: true,
         expectStrong: false,
         expectLink: links.length > 0,
@@ -585,7 +657,8 @@
     plainText: string,
     expectHeading: boolean,
     expectStrong: boolean,
-    expectLink: boolean
+    expectLink: boolean,
+    replacePlaceholder = false
   ): Promise<{
     ok: boolean;
     method?: string;
@@ -614,6 +687,7 @@
         expectHeading,
         expectStrong,
         expectLink,
+        replacePlaceholder,
       })) as {
         ok: boolean;
         method?: string;
@@ -797,10 +871,38 @@
     }
   }
 
+  async function debuggerClickAt(
+    x: number,
+    y: number
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        type: "DEBUGGER_CLICK_AT",
+        clickX: x,
+        clickY: y,
+      })) as { ok: boolean; error?: string } | undefined;
+      return res || { ok: false, error: "No response from DEBUGGER_CLICK_AT." };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
+  function inspectMenuItemState(el: HTMLElement): string {
+    const st = window.getComputedStyle(el);
+    const ariaDisabled = el.getAttribute("aria-disabled") || "-";
+    const disabled = el.hasAttribute("disabled") ? "true" : "-";
+    const cls = typeof el.className === "string" ? el.className.slice(0, 60) : "";
+    return `ariaDisabled=${ariaDisabled} disabled=${disabled} opacity=${st.opacity} pe=${st.pointerEvents} cursor=${st.cursor} class="${cls}"`;
+  }
+
   async function debuggerInsertText(
     plainText: string,
     clearBeforeInsert = false,
-    debuggerMode: "insert" | "nudge" = "insert"
+    debuggerMode: "insert" | "nudge" = "insert",
+    editorIndex = -1
   ): Promise<{
     ok: boolean;
     beforeHtmlLen?: number;
@@ -815,6 +917,7 @@
         plainText,
         clearBeforeInsert,
         debuggerMode,
+        editorIndex,
       })) as
         | {
             ok: boolean;
@@ -843,53 +946,71 @@
   }
 
   /**
-   * Merges consecutive text/heading slots (e.g. Greeting + Description + Work Inquiries +
-   * Open for Projects + Profiles) into ONE combined slot so greeting is NEVER a separate
-   * insertion that drops on its own.
+   * Groups blocks so each visual section lands in its OWN Dribbble block
+   * matching the LittleCare shot structure:
+   *  - `fixed-greeting` + immediately following `text` -> ONE block
+   *  - `fixed-work-inquiries` -> ALWAYS its OWN separate block
+   *  - `fixed-open-for-projects` + immediately following `fixed-profile-links`
+   *    -> ONE separate centered closing block
+   *  - All media/divider/standalone blocks stay separate.
    */
   function mergeConsecutiveTextBlocks(
     rawBlocks: TechwitproResolvedBlock[]
   ): MergedBlock[] {
     const out: MergedBlock[] = [];
-    let pendingGroup: TechwitproResolvedBlock[] = [];
 
-    const flushGroup = () => {
-      if (pendingGroup.length === 0) return;
-      if (pendingGroup.length === 1) {
-        out.push(pendingGroup[0]);
-        pendingGroup = [];
-        return;
-      }
-
-      const parts = pendingGroup.map((b) =>
+    const combineGroup = (group: TechwitproResolvedBlock[]): MergedBlock => {
+      if (group.length === 1) return group[0];
+      const parts = group.map((b) =>
         formatBlockHtml(b, blockKindOf(b.type) === "heading")
       );
-      const labels = pendingGroup.map((b) => b.label || b.type);
-      out.push({
-        id: `merged-${pendingGroup.map((b) => b.id).join("-")}`,
+      const labels = group.map((b) => b.label || b.type);
+      return {
+        id: `merged-${group.map((b) => b.id).join("-")}`,
         type: "merged-text",
         label: labels.join(" + "),
-        heading: pendingGroup[0].heading,
+        heading: group[0].heading,
         content: parts.map((p) => p.plainText).join("\n\n"),
         _mergedHtml: parts.map((p) => p.html).join(""),
         _mergedPlain: parts.map((p) => p.plainText).join("\n\n"),
         _expectHeading: parts.some((p) => p.expectHeading),
         _expectStrong: parts.some((p) => p.expectStrong),
         _expectLink: parts.some((p) => p.expectLink),
-      });
-      pendingGroup = [];
+      };
     };
 
-    for (const block of rawBlocks) {
-      const k = blockKindOf(block.type);
-      if (k === "heading" || k === "text") {
-        pendingGroup.push(block);
-      } else {
-        flushGroup();
-        out.push(block);
+    for (let i = 0; i < rawBlocks.length; i++) {
+      const current = rawBlocks[i];
+
+      // Greeting + immediately following description text block(s) stay together.
+      if (current.type === "fixed-greeting") {
+        const group: TechwitproResolvedBlock[] = [current];
+        while (
+          i + 1 < rawBlocks.length &&
+          rawBlocks[i + 1].type === "text"
+        ) {
+          i += 1;
+          group.push(rawBlocks[i]);
+        }
+        out.push(combineGroup(group));
+        continue;
       }
+
+      // Open for Projects + immediately following Profile Links share one centered block.
+      if (
+        current.type === "fixed-open-for-projects" &&
+        i + 1 < rawBlocks.length &&
+        rawBlocks[i + 1].type === "fixed-profile-links"
+      ) {
+        out.push(combineGroup([current, rawBlocks[i + 1]]));
+        i += 1;
+        continue;
+      }
+
+      // Work Inquiries and every other block remain strictly separate.
+      out.push(current);
     }
-    flushGroup();
+
     return out;
   }
 
@@ -905,6 +1026,7 @@
     const commitWarnings: string[] = [];
     const commitMethodLog: string[] = [];
     const networkLogLines: string[] = [];
+    const textMenuDebugLines: string[] = [];
 
     const recordProc = (
       slotNumber: number,
@@ -1110,6 +1232,16 @@
       // Snapshot top-level block count by y-position BEFORE clicking Insert Block.
       const beforeBlocks = await readContentBlockOrder();
       const beforeBlockCount = beforeBlocks.length;
+
+      // Blur any active ProseMirror editor so Insert Block creates a separate block
+      // instead of appending inside the previous text block.
+      blurActiveProseMirrorEditor();
+      const allInsertBtns = findInsertBlockButtons();
+      if (allInsertBtns.length > 1) {
+        console.log(
+          `[Techwitpro] Slot #${slotNumber}: Found ${allInsertBtns.length} "Insert Block" buttons at y=[${allInsertBtns.map((b) => Math.round(b.getBoundingClientRect().top)).join(", ")}] — clicking bottom-most.`
+        );
+      }
 
       simulateUserClick(insertBtn);
       await TechwitproExt.sleep(350);
@@ -1331,27 +1463,310 @@
       // Arm MAIN-world fetch/XHR network logger BEFORE text insertion.
       await armNetworkLogger();
 
-      const textItem = pickMenuItemFromClickables(
-        allClickables,
-        "text",
-        insertBtn
+      const getContentBlockElements = (): HTMLElement[] =>
+        Array.from(
+          document.querySelectorAll<HTMLElement>(
+            ".content-block-element, .editable-shot-content-block, .editable-content-block"
+          )
+        ).filter((el) => !isInsideExtensionOverlay(el));
+
+      const editorsBefore = getAllProseMirrorEditors();
+      const editableBefore = getAllEditableCount();
+      const cbeBeforeList = getContentBlockElements();
+      const cbeBeforeSet = new Set<HTMLElement>(cbeBeforeList);
+      const cbeBefore = cbeBeforeList.length;
+      const seenEditors = new Set<HTMLElement>(editorsBefore);
+      let targetEditorIndex = -1;
+      let createdSeparateEditor = false;
+      let shouldSkipSilentMerge = false;
+      let textClickMeta = "(not clicked)";
+      const clickAttempts: string[] = [];
+
+      const existingEmptyIdx = editorsBefore.findIndex(
+        (ed) => (ed.innerText || ed.textContent || "").trim().length === 0
       );
 
-      if (textItem) {
-        console.log(
-          `[Techwitpro] Slot #${slotNumber} (${block.type}): Clicking "${normalizeText(textItem.textContent)}"`
+      // Helper to climb from inner label to outer Text Style card/row in the second drawer.
+      const resolveOuterStyleOption = (el: HTMLElement): HTMLElement => {
+        let best = el;
+        let cur: HTMLElement | null = el;
+        for (let d = 0; d < 5 && cur && cur !== document.body; d++) {
+          const r = cur.getBoundingClientRect();
+          if (r.height > 180 || r.width > 420) break;
+          const t = normalizeText(cur.textContent);
+          if (t.length > 90) break;
+          const role = cur.getAttribute("role") || "";
+          const cursor = window.getComputedStyle(cur).cursor;
+          if (
+            cur.tagName === "BUTTON" ||
+            cur.tagName === "LI" ||
+            role === "button" ||
+            role === "menuitem" ||
+            role === "option" ||
+            (typeof cur.className === "string" && /sidebar-list-item|style|card|option/i.test(cur.className)) ||
+            (cursor === "pointer" && r.width >= 100 && r.height >= 28 && r.height <= 160)
+          ) {
+            best = cur;
+          }
+          cur = cur.parentElement;
+        }
+        return best;
+      };
+
+      const checkNewOrLazyEditor = async (waitMs: number) => {
+        let res = await waitForNewProseMirrorEditor(seenEditors, waitMs);
+        if (!res.editor) {
+          const cbeNew = getContentBlockElements().filter((el) => !cbeBeforeSet.has(el));
+          if (cbeNew.length > 0) {
+            const targetBlock = cbeNew[cbeNew.length - 1];
+            clickAttempts.push(`lazy-cbe-click(${cbeNew.length})`);
+            simulateUserClick(targetBlock);
+            res = await waitForNewProseMirrorEditor(seenEditors, 1200);
+          }
+        }
+        return res;
+      };
+
+      const wantHeadingAndBody =
+        expectHeading &&
+        (block.type === "merged-text" ||
+          block.type === "fixed-work-inquiries" ||
+          block.type === "fixed-profile-links");
+      const wantHeadingOnly = expectHeading && !wantHeadingAndBody;
+
+      const pickStyleOption = (
+        candidates: ClickableEntry[]
+      ): { el: HTMLElement | null; matchedLabel: string } => {
+        const filtered = candidates.filter((entry) => {
+          if (entry.el.closest(TIPTAP_SELECTOR)) return false;
+          const lower = normalizeText(entry.text);
+          if (!lower || lower.length > 80) return false;
+          if (
+            lower === "text" ||
+            lower === "image" ||
+            lower === "video" ||
+            lower === "gallery" ||
+            lower === "insert block" ||
+            /\bpublish\b|\bsubmit\b|save as draft|save draft|\bcontinue\b|\bcancel\b/i.test(lower)
+          ) {
+            return false;
+          }
+          return true;
+        });
+
+        const scored: { el: HTMLElement; score: number; label: string }[] = [];
+        for (const entry of filtered) {
+          const lower = normalizeText(entry.text);
+          const hasHeading = /\bheading\b|\btitle\b|\bheader\b/i.test(lower);
+          const hasBody = /\bbody\b|\bparagraph\b|\bcopy\b|\bdescription\b|\btext\b/i.test(lower);
+          const hasBoth =
+            (hasHeading && hasBody) ||
+            /heading\s*(with|&|\+|and)\s*(body|text|paragraph)|title\s*(with|&|\+|and)\s*(body|text|paragraph)/i.test(lower);
+          const isOnlyBody =
+            /\bonly\s*body\b|\bbody\s*only\b/i.test(lower) || (hasBody && !hasHeading);
+          const isOnlyHeading =
+            /\bonly\s*heading\b|\bheading\s*only\b/i.test(lower) || (hasHeading && !hasBody);
+
+          let score = 999;
+          if (wantHeadingAndBody) {
+            if (hasBoth) score = 0;
+            else if (isOnlyBody) score = 20;
+            else if (isOnlyHeading) score = 30;
+          } else if (wantHeadingOnly) {
+            if (isOnlyHeading) score = 0;
+            else if (hasBoth) score = 20;
+            else if (isOnlyBody) score = 30;
+          } else {
+            if (isOnlyBody) score = 0;
+            else if (hasBoth) score = 20;
+            else if (isOnlyHeading) score = 30;
+          }
+
+          if (score < 999) {
+            const r = entry.el.getBoundingClientRect();
+            const isRightSide = r.left >= window.innerWidth * 0.5 ? -5 : 0;
+            const roleBonus =
+              entry.role === "menuitem" || entry.role === "option" || entry.tag === "button" ? -3 : 0;
+            scored.push({
+              el: resolveOuterStyleOption(entry.el),
+              score: score + isRightSide + roleBonus + lower.length * 0.05,
+              label: entry.text,
+            });
+          }
+        }
+
+        scored.sort((a, b) => a.score - b.score);
+        return scored[0]
+          ? { el: scored[0].el, matchedLabel: scored[0].label }
+          : { el: null, matchedLabel: "" };
+      };
+
+      // If Dribbble already has an empty built-in ProseMirror editor (e.g. slot #3), use it directly
+      // so we don't leave a blank empty text block behind!
+      if (existingEmptyIdx !== -1) {
+        targetEditorIndex = existingEmptyIdx;
+        clickAttempts.push(`reuse-empty-editor#${existingEmptyIdx}`);
+        textMenuDebugLines.push(
+          `slot=#${slotNumber} (${block.type}): reused built-in EMPTY editor #${existingEmptyIdx} (no extra drawer needed)`
         );
-        simulateUserClick(textItem);
-        await TechwitproExt.sleep(250);
+        console.log(
+          `[Techwitpro] Slot #${slotNumber} (${block.type}): Reusing built-in EMPTY editor #${existingEmptyIdx}`
+        );
+      } else {
+        const textItem = pickMenuItemFromClickables(
+          allClickables,
+          "text",
+          insertBtn
+        );
+
+        if (textItem) {
+          const itemState = inspectMenuItemState(textItem);
+          const beforeElSet = new Set<HTMLElement>(allClickables.map((e) => e.el));
+
+          // Click "Text" to open the second Text Style drawer (Heading / Heading with body / Only body).
+          const cmText = simulateUserClick(textItem);
+          textClickMeta = `<${cmText.tag}> "${cmText.text}" rect=${cmText.rect}`;
+          clickAttempts.push(`1:open-text-style-drawer ${cmText.rect}`);
+          console.log(
+            `[Techwitpro] Slot #${slotNumber} (${block.type}): Opening Text Style drawer via ${textClickMeta} | ${itemState}`
+          );
+
+          await TechwitproExt.sleep(450);
+
+          // Wait briefly in case the style drawer animates in.
+          let styleClickables = captureAllVisibleClickables();
+          let newlyVisible = styleClickables.filter((e) => !beforeElSet.has(e.el));
+          if (newlyVisible.length === 0) {
+            await TechwitproExt.sleep(400);
+            styleClickables = captureAllVisibleClickables();
+            newlyVisible = styleClickables.filter((e) => !beforeElSet.has(e.el));
+          }
+
+          let stylePick = pickStyleOption(newlyVisible);
+          if (!stylePick.el) {
+            // Secondary pool: right-half elements in case Dribbble reused DOM nodes.
+            const rightSidePool = styleClickables.filter(
+              (e) => e.el.getBoundingClientRect().left >= window.innerWidth * 0.5
+            );
+            stylePick = pickStyleOption(rightSidePool);
+          }
+
+          const styleCandidatesSummary = (newlyVisible.length > 0 ? newlyVisible : styleClickables)
+            .filter((e) => {
+              const t = normalizeText(e.text);
+              return (
+                t.length > 0 &&
+                t.length <= 60 &&
+                /heading|title|body|paragraph|copy|subhead|text/i.test(t)
+              );
+            })
+            .slice(0, 14)
+            .map((e) => `<${e.tag}${e.role ? ` role="${e.role}"` : ""}> ${e.rect} "${e.text}"`);
+
+          let waitEd: { editor: HTMLElement | null; index: number; total: number } = {
+            editor: null,
+            index: -1,
+            total: editorsBefore.length,
+          };
+
+          if (stylePick.el) {
+            const cmStyle = simulateUserClick(stylePick.el);
+            clickAttempts.push(`2:style-click "${stylePick.matchedLabel.slice(0, 32)}" ${cmStyle.rect}`);
+            console.log(
+              `[Techwitpro] Slot #${slotNumber} (${block.type}): Clicked Text Style option <${cmStyle.tag}> "${cmStyle.text}" ${cmStyle.rect}`
+            );
+            waitEd = await checkNewOrLazyEditor(1200);
+
+            // If synthetic click didn't mount a new editor, try ONE trusted chrome.debugger click on the style option.
+            if (!waitEd.editor && stylePick.el.isConnected && TechwitproExt.isVisible(stylePick.el)) {
+              const sr = stylePick.el.getBoundingClientRect();
+              const sx = Math.round(sr.left + sr.width / 2);
+              const sy = Math.round(sr.top + sr.height / 2);
+              const dbgStyle = await debuggerClickAt(sx, sy);
+              clickAttempts.push(`3:style-dbg-click(${sx},${sy}) ok=${dbgStyle.ok}`);
+              console.log(
+                `[Techwitpro] Slot #${slotNumber} (${block.type}): Trusted click on Text Style (${sx},${sy}) ok=${dbgStyle.ok}`
+              );
+              if (dbgStyle.ok) {
+                waitEd = await checkNewOrLazyEditor(1800);
+              }
+            }
+          } else {
+            clickAttempts.push(`2:no-style-option-matched (new=${newlyVisible.length})`);
+            console.warn(
+              `[Techwitpro] Slot #${slotNumber} (${block.type}): Text Style drawer opened but no style option matched! new=${newlyVisible.length}`
+            );
+          }
+
+          if (waitEd.editor) {
+            targetEditorIndex = waitEd.index;
+            createdSeparateEditor = true;
+            textMenuDebugLines.push(
+              `slot=#${slotNumber} (${block.type}): NEW editor (${editorsBefore.length}→${waitEd.total}, targetIdx=${targetEditorIndex}) attempts=[${clickAttempts.join(" | ")}]`
+            );
+            console.log(
+              `[Techwitpro] Slot #${slotNumber} (${block.type}): NEW ProseMirror editor created (${editorsBefore.length}→${waitEd.total}, targetIndex=${targetEditorIndex})`
+            );
+          } else {
+            const editorsNow = getAllProseMirrorEditors();
+            const editableAfter = getAllEditableCount();
+            const cbeAfterList = getContentBlockElements();
+            const cbeAfter = cbeAfterList.length;
+            const emptyIdxNow = editorsNow.findIndex(
+              (ed) => (ed.innerText || ed.textContent || "").trim().length === 0
+            );
+            if (emptyIdxNow !== -1) {
+              targetEditorIndex = emptyIdxNow;
+              textMenuDebugLines.push(
+                `slot=#${slotNumber} (${block.type}): used EMPTY editor #${emptyIdxNow} after style drawer (editors ${editorsBefore.length}→${editorsNow.length}, cbe ${cbeBefore}→${cbeAfter}) attempts=[${clickAttempts.join(" | ")}]`
+              );
+            } else {
+              shouldSkipSilentMerge = true;
+              textMenuDebugLines.push(
+                `slot=#${slotNumber} (${block.type}): NO NEW EDITOR after Text Style drawer!`,
+                `  wantMode: ${wantHeadingAndBody ? "heading+body" : wantHeadingOnly ? "heading-only" : "body-only"}`,
+                `  textBtnState: ${itemState}`,
+                `  attempts: ${clickAttempts.join(" | ")}`,
+                `  editors: ${editorsBefore.length}→${editorsNow.length} | contentBlocks: ${cbeBefore}→${cbeAfter} | editables: ${editableBefore}→${editableAfter}`,
+                `  styleCandidates(${newlyVisible.length} new): ${styleCandidatesSummary.join(" | ") || "(none)"}`
+              );
+            }
+          }
+        } else {
+          shouldSkipSilentMerge = editorsBefore.length > 0;
+          textMenuDebugLines.push(
+            `slot=#${slotNumber} (${block.type}): NO "text" menu item found!`
+          );
+        }
+      }
+
+      if (shouldSkipSilentMerge) {
+        recordProc(
+          slotNumber,
+          block.type,
+          "END",
+          `status=failed (+${Date.now() - slotStartMs}ms reason=no-new-editor)`
+        );
+        await recordBlocksAfter(slotNumber, `${block.type}(no-new-editor)`);
+        progress.updateBlock(slotNumber, {
+          state: "failed",
+          detail: "No new Text block created",
+          error:
+            "Dribbble did not mount a separate Text editor (editors count stayed the same). Prevented merging into the previous block — use Copy Bold below or add a new block manually.",
+          plainText,
+          htmlContent: html,
+        });
+        continue;
       }
 
       const pasteRes = await pasteHtmlInMainWorld(
-        -1,
+        targetEditorIndex,
         html,
         plainText,
         expectHeading,
         expectStrong,
-        expectLink
+        expectLink,
+        createdSeparateEditor
       );
 
       if (pasteRes.attemptLog && pasteRes.attemptLog.length > 0) {
@@ -1360,20 +1775,14 @@
         );
       }
 
-      // Check dribbble.com fetch/XHR requests after text insertion.
-      // Autosave is debounced, so poll up to 2.5s before concluding
-      // no save fired (300ms was far too short and caused a
-      // destructive clear-and-retype on every run).
+      // Check dribbble.com fetch/XHR requests briefly (Dribbble saves on Continue/Save draft,
+      // not per keystroke, so avoid wasting 4s + debugger nudge when paste already committed!).
+      await TechwitproExt.sleep(250);
       let netLogs = await readNetworkLogs();
       let saveReqs = netLogs.filter((r) => /^(POST|PUT|PATCH)$/i.test(r.method));
-      for (let waited = 0; saveReqs.length === 0 && waited < 2500; waited += 250) {
-        await TechwitproExt.sleep(250);
-        netLogs = await readNetworkLogs();
-        saveReqs = netLogs.filter((r) => /^(POST|PUT|PATCH)$/i.test(r.method));
-      }
       if (netLogs.length === 0) {
         networkLogLines.push(
-          `slot=#${slotNumber}: NO dribbble.com fetch/XHR requests fired after text insertion.`
+          `slot=#${slotNumber}: NO dribbble.com fetch/XHR requests fired (normal — Dribbble saves on Continue/Save as draft).`
         );
       } else {
         netLogs.forEach((r) =>
@@ -1382,24 +1791,14 @@
           )
         );
       }
-      if (saveReqs.length === 0) {
-        networkLogLines.push(
-          `slot=#${slotNumber}: NO save request (POST/PUT/PATCH) fired to dribbble.com after text insertion!`
-        );
-        console.warn(
-          `[Techwitpro][NET] slot=#${slotNumber}: NO save request (POST/PUT/PATCH) fired to dribbble.com!`
-        );
-      }
 
       let finalOk = pasteRes.ok;
       let finalMethod = pasteRes.method || "execCommand-insertHTML";
       let htmlLenNote = `htmlLen ${pasteRes.beforeHtmlLen ?? 0}→${pasteRes.afterHtmlLen ?? 0}→${pasteRes.afterBlurHtmlLen ?? 0}`;
 
-      // Trigger approved chrome.debugger Input.insertText if commit failed OR no save request fired!
-      if (!pasteRes.ok || saveReqs.length === 0) {
-        const reason = !pasteRes.ok
-          ? "commit failed/dropped"
-          : "NO save request fired";
+      // Only invoke chrome.debugger Input.insertText when execCommand/beforeinput actually FAILED to commit.
+      if (!pasteRes.ok) {
+        const reason = "commit failed/dropped";
         console.warn(
           `[Techwitpro][DEBUGGER] slot=#${slotNumber}: ${reason} — running trusted chrome.debugger Input.insertText…`
         );
@@ -1409,19 +1808,19 @@
         });
 
         await armNetworkLogger();
-        // Paste OK but no save request: keep the formatted text and
-        // send one trusted keystroke pair to trigger the editor's
-        // save transaction. Only replace text when paste failed.
-        const dbgRes = pasteRes.ok
-          ? await debuggerInsertText("", false, "nudge")
-          : await debuggerInsertText(plainText, false, "insert");
-        await TechwitproExt.sleep(1500);
+        const dbgRes = await debuggerInsertText(
+          plainText,
+          false,
+          "insert",
+          targetEditorIndex
+        );
+        await TechwitproExt.sleep(800);
         netLogs = await readNetworkLogs();
         saveReqs = netLogs.filter((r) => /^(POST|PUT|PATCH)$/i.test(r.method));
 
         if (dbgRes.ok) {
           finalOk = true;
-          finalMethod = pasteRes.ok ? "html-paste+trusted-nudge" : "chrome.debugger-Input.insertText";
+          finalMethod = "chrome.debugger-Input.insertText";
           htmlLenNote = `htmlLen ${dbgRes.beforeHtmlLen ?? 0}→${dbgRes.afterHtmlLen ?? 0}→${dbgRes.afterBlurHtmlLen ?? 0}`;
           commitMethodLog.push(
             `slot=#${slotNumber} (${block.type}): ${finalMethod}: COMMITTED (${htmlLenNote}, paragraphs=${dbgRes.paragraphsSent ?? 0})`
@@ -1429,18 +1828,6 @@
         } else {
           commitMethodLog.push(
             `slot=#${slotNumber} (${block.type}): chrome.debugger-Input.insertText FAILED: ${dbgRes.error || "unknown"}`
-          );
-        }
-
-        if (saveReqs.length > 0) {
-          saveReqs.forEach((r) =>
-            networkLogLines.push(
-              `slot=#${slotNumber} (after debugger): ${r.method} ${r.path} (status=${r.status})`
-            )
-          );
-        } else {
-          networkLogLines.push(
-            `slot=#${slotNumber} (after debugger): STILL NO save request (POST/PUT/PATCH) fired to dribbble.com.`
           );
         }
       }
@@ -1456,9 +1843,14 @@
         console.log(
           `[Techwitpro] Slot #${slotNumber} (${block.type}) COMMITTED | method=${finalMethod} | ${htmlLenNote} | saveReqs=${saveReqs.length}`
         );
+        const blockBadge = createdSeparateEditor
+          ? "new block"
+          : editorsBefore.length > 0
+            ? "shared editor"
+            : "editor";
         progress.updateBlock(slotNumber, {
           state: "done",
-          detail: `STATE 2 ${finalMethod} (${htmlLenNote}, saves=${saveReqs.length})`,
+          detail: `STATE 2 ${finalMethod} · ${blockBadge} (${htmlLenNote}, saves=${saveReqs.length})`,
         });
         await recordBlocksAfter(slotNumber, block.type);
       } else {
@@ -1521,6 +1913,9 @@
       `Order Match: ${orderCheck.ok ? "EXACT MATCH" : `MISMATCH (${orderCheck.mismatches.length})`}`,
       `Processing Sequence: [${processedSlots.map((s) => `#${s}`).join(" -> ")}] (${ascendingOk ? "ASCENDING" : "OUT-OF-ORDER"})`,
       `BLOCK CLASS HINTS (ancestors containing "block"): ${blockClassHints.length > 0 ? blockClassHints.join(", ") : "(none found)"}`,
+      ...(textMenuDebugLines.length > 0
+        ? ["", "TEXT BLOCK CREATION DIAGNOSTICS:", ...textMenuDebugLines]
+        : []),
       ...(commitWarnings.length > 0
         ? ["", "COMMIT WARNINGS (DO NOT AUTO-SAVE):", ...commitWarnings]
         : []),

@@ -10,7 +10,7 @@ importScripts("shared.js");
  *   3. Never adds/invokes chrome.debugger automatically — reports needsDebuggerFallback=true so user approves banner first.
  * Never clicks "Save as draft" or Continue/Publish.
  */
-async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expectHeading, expectStrong, expectLink) {
+async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expectHeading, expectStrong, expectLink, replacePlaceholder = false) {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const EXT_SEL = "#techwitpro-helper-drawer, #techwitpro-image-overlay, #techwitpro-status-toast";
     const TIPTAP_SEL = 'div.tiptap.ProseMirror[contenteditable="true"], div.tiptap.ProseMirror[contenteditable]';
@@ -49,6 +49,24 @@ async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expe
         sel.removeAllRanges();
         sel.addRange(range);
     };
+    const selectAllEditorContents = () => {
+        editor.focus();
+        const sel = window.getSelection();
+        if (!sel)
+            return;
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        sel.removeAllRanges();
+        sel.addRange(range);
+    };
+    const isStarterPlaceholder = (text) => {
+        const norm = text.replace(/\s+/g, " ").trim().toLowerCase();
+        if (!norm || norm.length > 80)
+            return false;
+        return /^(heading|title|body|text|paragraph|add your text|add text|write something|lorem ipsum)(\s+(body|text|paragraph|content|goes here|here))?\.?$/.test(norm);
+    };
+    const shouldReplaceStarter = replacePlaceholder &&
+        isStarterPlaceholder(editor.innerText || editor.textContent || "");
     const dispatchInputEvent = (inputType, data) => {
         if (typeof InputEvent === "function") {
             editor.dispatchEvent(new InputEvent("input", {
@@ -115,13 +133,9 @@ async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expe
         editor.dispatchEvent(new Event("blur", { bubbles: false }));
         editor.dispatchEvent(new Event("focusout", { bubbles: true }));
         await sleep(1000);
-        // 3. Re-focus editor and measure post-blur innerHTML / text length.
-        try {
-            editor.focus();
-        }
-        catch {
-            // ignore
-        }
+        // 3. Measure post-blur innerHTML / text length WITHOUT leaving editor focused
+        //    (leaving focus inside editor[0] makes the next "Insert Block -> Text"
+        //    append straight into editor[0] instead of mounting a separate block).
         return { afterBlurLen: getLen(), afterBlurHtmlLen: getHtmlLen() };
     };
     try {
@@ -132,9 +146,11 @@ async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expe
     }
     const beforeLen = getLen();
     const beforeHtmlLen = getHtmlLen();
-    const beforeHeadings = countHeadings();
-    const beforeStrong = countStrong();
-    const beforeLinks = countLinks();
+    const baselineLen = shouldReplaceStarter ? 0 : beforeLen;
+    const baselineHtmlLen = shouldReplaceStarter ? 0 : beforeHtmlLen;
+    const beforeHeadings = shouldReplaceStarter ? 0 : countHeadings();
+    const beforeStrong = shouldReplaceStarter ? 0 : countStrong();
+    const beforeLinks = shouldReplaceStarter ? 0 : countLinks();
     let usedMethod = "execCommand-insertHTML";
     let afterLen = beforeLen;
     let afterHtmlLen = beforeHtmlLen;
@@ -145,15 +161,15 @@ async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expe
     const verifyCommit = async (methodName) => {
         afterLen = getLen();
         afterHtmlLen = getHtmlLen();
-        if (afterLen <= beforeLen) {
+        if (afterLen <= baselineLen) {
             attemptLog.push(`${methodName}: no text inserted (htmlLen ${beforeHtmlLen}->${afterHtmlLen})`);
             return false;
         }
         const postBlur = await commitAndVerifyAfterBlur();
         afterBlurLen = postBlur.afterBlurLen;
         afterBlurHtmlLen = postBlur.afterBlurHtmlLen;
-        const unchanged = afterBlurLen > beforeLen &&
-            afterBlurHtmlLen > beforeHtmlLen &&
+        const unchanged = afterBlurLen > baselineLen &&
+            afterBlurHtmlLen > baselineHtmlLen &&
             afterBlurHtmlLen >= afterHtmlLen;
         if (!unchanged) {
             anyDroppedAfterBlur = true;
@@ -181,13 +197,18 @@ async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expe
         });
         if (toolbarBtns[0]) {
             try {
-                insertParagraphBreakIfNeeded();
-                moveCursorToEnd();
+                if (shouldReplaceStarter) {
+                    selectAllEditorContents();
+                }
+                else {
+                    insertParagraphBreakIfNeeded();
+                    moveCursorToEnd();
+                }
                 toolbarBtns[0].click();
                 await sleep(120);
                 document.execCommand("insertHTML", false, cleanHtml);
                 await sleep(120);
-                if (getLen() > beforeLen && countHeadings() > beforeHeadings) {
+                if (getLen() > baselineLen && countHeadings() > beforeHeadings) {
                     await verifyCommit("toolbar-insertHTML");
                 }
             }
@@ -196,10 +217,16 @@ async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expe
             }
         }
     }
-    // Method 1B: PRIMARY — focus editor, place cursor at end, document.execCommand('insertHTML', false, html)
+    // Method 1B: PRIMARY — focus editor, replace starter placeholder (or place cursor at end),
+    // then document.execCommand('insertHTML', false, html)
     if (!survivedBlur && typeof document.execCommand === "function") {
-        insertParagraphBreakIfNeeded();
-        moveCursorToEnd();
+        if (shouldReplaceStarter) {
+            selectAllEditorContents();
+        }
+        else {
+            insertParagraphBreakIfNeeded();
+            moveCursorToEnd();
+        }
         await sleep(60);
         try {
             document.execCommand("insertHTML", false, cleanHtml);
@@ -213,8 +240,13 @@ async function pasteStructuredHtmlInMainWorld(editorIndex, html, plainText, expe
     // Method 2: Fallback — beforeinput events (insertText / insertParagraph) paragraph-by-paragraph,
     // applying bold with execCommand('bold') on <strong>/<b> spans from cleanHtml.
     if (!survivedBlur) {
-        insertParagraphBreakIfNeeded();
-        moveCursorToEnd();
+        if (shouldReplaceStarter) {
+            selectAllEditorContents();
+        }
+        else {
+            insertParagraphBreakIfNeeded();
+            moveCursorToEnd();
+        }
         await sleep(60);
         // Parse cleanHtml into paragraph segments preserving bold runs (without raw ** markers).
         const parseRunsFromParagraph = (pHtml) => {
@@ -1223,7 +1255,14 @@ async function reorderContentBlocksInMainWorld(expectedBlocks) {
             break;
         if (current[targetIdx].kind === spec.kind) {
             const needle = (spec.needle || "").toLowerCase();
-            if (!needle || current[targetIdx].src.includes(needle)) {
+            // Dribbble replaces uploaded filenames with UUIDs, so only displace a
+            // matching-kind block if a LATER block actually contains spec.needle.
+            // Otherwise keep the existing block in place (prevents swapping Intro/Outro videos!).
+            const hasLaterExactMatch = Boolean(needle) &&
+                current
+                    .slice(targetIdx + 1)
+                    .some((b) => b.kind === spec.kind && b.src.includes(needle));
+            if (!hasLaterExactMatch) {
                 continue;
             }
         }
@@ -1531,7 +1570,55 @@ function readNetworkLogsInMainWorld() {
         ? [...win.__techwitproNetState.logs]
         : [];
 }
-async function handleDebuggerInsertText(tabId, plainText, clearBeforeInsert = false, mode = "insert") {
+async function handleDebuggerClickAt(tabId, x, y) {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const target = { tabId };
+    let attached = false;
+    try {
+        await chrome.debugger.attach(target, "1.3");
+        attached = true;
+        await chrome.debugger.sendCommand(target, "Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x,
+            y,
+            button: "none",
+        });
+        await sleep(40);
+        await chrome.debugger.sendCommand(target, "Input.dispatchMouseEvent", {
+            type: "mousePressed",
+            x,
+            y,
+            button: "left",
+            clickCount: 1,
+        });
+        await sleep(50);
+        await chrome.debugger.sendCommand(target, "Input.dispatchMouseEvent", {
+            type: "mouseReleased",
+            x,
+            y,
+            button: "left",
+            clickCount: 1,
+        });
+        return { ok: true };
+    }
+    catch (err) {
+        return {
+            ok: false,
+            error: err instanceof Error ? err.message : String(err),
+        };
+    }
+    finally {
+        if (attached) {
+            try {
+                await chrome.debugger.detach(target);
+            }
+            catch {
+                // ignore
+            }
+        }
+    }
+}
+async function handleDebuggerInsertText(tabId, plainText, clearBeforeInsert = false, mode = "insert", editorIndex = -1) {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const clean = (plainText || "")
         .replace(/\*\*/g, "")
@@ -1542,15 +1629,17 @@ async function handleDebuggerInsertText(tabId, plainText, clearBeforeInsert = fa
     if (!clean && mode !== "nudge") {
         return { ok: false, error: "Empty text for debugger Input.insertText." };
     }
-    // Focus editor and place cursor at end before typing via CDP.
+    // Focus target editor and place cursor at end before typing via CDP.
     const prep = await chrome.scripting.executeScript({
         target: { tabId },
         world: "MAIN",
-        func: () => {
+        func: (targetIdx) => {
             const EXT_SEL = "#techwitpro-helper-drawer, #techwitpro-image-overlay, #techwitpro-status-toast";
             const TIPTAP_SEL = 'div.tiptap.ProseMirror[contenteditable="true"], div.tiptap.ProseMirror[contenteditable]';
             const eds = Array.from(document.querySelectorAll(TIPTAP_SEL)).filter((el) => !el.closest(EXT_SEL));
-            const ed = eds[eds.length - 1] || eds[0];
+            const ed = targetIdx >= 0 && targetIdx < eds.length
+                ? eds[targetIdx]
+                : eds[eds.length - 1] || eds[0];
             if (!ed)
                 return { ok: false, htmlLen: 0 };
             ed.focus();
@@ -1564,6 +1653,7 @@ async function handleDebuggerInsertText(tabId, plainText, clearBeforeInsert = fa
             }
             return { ok: true, htmlLen: (ed.innerHTML || "").length };
         },
+        args: [editorIndex],
     });
     const prepResult = prep?.[0]?.result;
     if (!prepResult?.ok) {
@@ -1676,22 +1766,24 @@ async function handleDebuggerInsertText(tabId, plainText, clearBeforeInsert = fa
         const post = await chrome.scripting.executeScript({
             target: { tabId },
             world: "MAIN",
-            func: async () => {
+            func: async (targetIdx) => {
                 const EXT_SEL = "#techwitpro-helper-drawer, #techwitpro-image-overlay, #techwitpro-status-toast";
                 const TIPTAP_SEL = 'div.tiptap.ProseMirror[contenteditable="true"], div.tiptap.ProseMirror[contenteditable]';
                 const eds = Array.from(document.querySelectorAll(TIPTAP_SEL)).filter((el) => !el.closest(EXT_SEL));
-                const ed = eds[eds.length - 1] || eds[0];
+                const ed = targetIdx >= 0 && targetIdx < eds.length
+                    ? eds[targetIdx]
+                    : eds[eds.length - 1] || eds[0];
                 const afterHtmlLen = ed ? (ed.innerHTML || "").length : 0;
                 const titleEl = document.querySelector("textarea#title");
                 ed?.blur?.();
                 titleEl?.focus?.();
                 await new Promise((r) => setTimeout(r, 1000));
-                ed?.focus?.();
                 return {
                     afterHtmlLen,
                     afterBlurHtmlLen: ed ? (ed.innerHTML || "").length : 0,
                 };
             },
+            args: [editorIndex],
         });
         const postRes = post?.[0]?.result;
         const afterHtmlLen = postRes?.afterHtmlLen ?? prepResult.htmlLen;
@@ -1798,6 +1890,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 Boolean(msg.expectHeading),
                 Boolean(msg.expectStrong),
                 Boolean(msg.expectLink),
+                Boolean(msg.replacePlaceholder),
             ],
         })
             .then((results) => {
@@ -1876,6 +1969,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             .catch(() => sendResponse([]));
         return true;
     }
+    if (msg.type === "DEBUGGER_CLICK_AT") {
+        const senderUrl = sender.url || sender.tab?.url || "";
+        const isTrustedPage = /^https:\/\/(www\.)?dribbble\.com\//i.test(senderUrl);
+        const tabId = sender.tab?.id;
+        if (!isTrustedPage || typeof tabId !== "number") {
+            sendResponse({ ok: false, error: "Blocked DEBUGGER_CLICK_AT from untrusted tab." });
+            return;
+        }
+        const x = typeof msg.clickX === "number" ? msg.clickX : -1;
+        const y = typeof msg.clickY === "number" ? msg.clickY : -1;
+        if (x < 0 || y < 0) {
+            sendResponse({ ok: false, error: `Invalid click coordinates (${x}, ${y}).` });
+            return;
+        }
+        handleDebuggerClickAt(tabId, x, y)
+            .then((res) => sendResponse(res))
+            .catch((err) => sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+        return true;
+    }
     if (msg.type === "DEBUGGER_INSERT_TEXT") {
         const senderUrl = sender.url || sender.tab?.url || "";
         const isTrustedPage = /^https:\/\/(www\.)?dribbble\.com\//i.test(senderUrl);
@@ -1884,7 +1996,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             sendResponse({ ok: false, error: "Blocked DEBUGGER_INSERT_TEXT from untrusted tab." });
             return;
         }
-        handleDebuggerInsertText(tabId, String(msg.plainText || ""), Boolean(msg.clearBeforeInsert), msg.debuggerMode === "nudge" ? "nudge" : "insert")
+        handleDebuggerInsertText(tabId, String(msg.plainText || ""), Boolean(msg.clearBeforeInsert), msg.debuggerMode === "nudge" ? "nudge" : "insert", typeof msg.editorIndex === "number" ? msg.editorIndex : -1)
             .then((res) => sendResponse(res))
             .catch((err) => sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }));
         return true;

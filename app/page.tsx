@@ -72,7 +72,7 @@ export default function Home() {
               Shots Queue
             </h2>
             <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
-              Review generated shots, edit blocks, and approve drafts.
+              Review generated shots, edit blocks, and open Dribbble upload.
             </p>
 
             <span className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-surface px-5 py-2 text-xs font-semibold text-foreground transition group-hover:border-border-strong group-hover:bg-surface-subtle">

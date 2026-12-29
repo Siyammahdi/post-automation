@@ -41,7 +41,7 @@ interface EditableFields {
 }
 
 type ActiveTab = "dribbble" | "pinterest";
-type BusyAction = "save" | "approve" | "reject" | "regenerate" | null;
+type BusyAction = "save" | "delete" | "regenerate" | null;
 
 function parseTags(raw: string): string[] {
   return raw
@@ -219,7 +219,7 @@ export function PostDetailClient() {
 
   const bypassUnsavedRef = useRef(false);
   const installDialogRef = useRef<HTMLDialogElement | null>(null);
-  const rejectDialogRef = useRef<HTMLDialogElement | null>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement | null>(null);
   const dribbbleTabRef = useRef<HTMLButtonElement | null>(null);
   const pinterestTabRef = useRef<HTMLButtonElement | null>(null);
 
@@ -453,68 +453,26 @@ export function PostDetailClient() {
     }
   };
 
-  const handleApprove = async () => {
-    if (!fields || !post || busyAction) return;
-
-    setBusyAction("approve");
-    setFeedback(null);
-
-    try {
-      const saveResponse = await fetch(`/api/posts/${post.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...buildPatchPayload(fields, post.dribbble_description),
-          status: "approved",
-        }),
-      });
-
-      const payload = (await saveResponse.json().catch(() => null)) as
-        | { post?: PostRecord; error?: string }
-        | null;
-
-      if (!saveResponse.ok || !payload?.post) {
-        throw new Error(payload?.error ?? "Failed to approve draft.");
-      }
-
-      applyPost(payload.post);
-      setBusyAction(null);
-      setSendingTarget(null);
-      bypassUnsavedRef.current = true;
-      router.push("/queue");
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        message: err instanceof Error ? err.message : "Failed to approve draft.",
-      });
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const handleRejectConfirm = async () => {
+  const handleDeleteConfirm = async () => {
     if (!post || busyAction) return;
 
-    rejectDialogRef.current?.close();
-    setBusyAction("reject");
+    deleteDialogRef.current?.close();
+    setBusyAction("delete");
     setFeedback(null);
 
     try {
       const response = await fetch(`/api/posts/${post.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "failed" }),
+        method: "DELETE",
       });
 
       const payload = (await response.json().catch(() => null)) as
-        | { post?: PostRecord; error?: string }
+        | { deleted?: boolean; error?: string }
         | null;
 
-      if (!response.ok || !payload?.post) {
-        throw new Error(payload?.error ?? "Failed to reject draft.");
+      if (!response.ok || !payload?.deleted) {
+        throw new Error(payload?.error ?? "Failed to delete draft.");
       }
 
-      applyPost(payload.post);
       setBusyAction(null);
       setSendingTarget(null);
       bypassUnsavedRef.current = true;
@@ -522,7 +480,7 @@ export function PostDetailClient() {
     } catch (err) {
       setFeedback({
         type: "error",
-        message: err instanceof Error ? err.message : "Failed to reject draft.",
+        message: err instanceof Error ? err.message : "Failed to delete draft.",
       });
     } finally {
       setBusyAction(null);
@@ -602,8 +560,8 @@ export function PostDetailClient() {
     installDialogRef.current?.showModal();
   };
 
-  const openRejectDialog = () => {
-    rejectDialogRef.current?.showModal();
+  const openDeleteDialog = () => {
+    deleteDialogRef.current?.showModal();
   };
 
   const handleOpenUpload = async (target: "dribbble" | "pinterest") => {
@@ -845,30 +803,27 @@ export function PostDetailClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {post.status === "approved" && (
-            <>
-              <button
-                type="button"
-                onClick={() => void handleOpenUpload("dribbble")}
-                disabled={isBusy || sendingTarget !== null}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#ea4c89] px-4 text-sm font-semibold text-white transition hover:bg-[#d93d79] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {sendingTarget === "dribbble"
-                  ? "Opening…"
-                  : "Open Dribbble Upload"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleOpenUpload("pinterest")}
-                disabled={isBusy || sendingTarget !== null}
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#f8c4d1] bg-[#fff1f4] px-4 text-sm font-semibold text-[#a51c48] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {sendingTarget === "pinterest"
-                  ? "Opening…"
-                  : "Open Pinterest Create"}
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => void handleOpenUpload("dribbble")}
+            disabled={isBusy || sendingTarget !== null}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#ea4c89] px-5 text-sm font-semibold text-white transition hover:bg-[#d93d79] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {sendingTarget === "dribbble"
+              ? "Opening…"
+              : "Open Dribbble Upload"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleOpenUpload("pinterest")}
+            disabled={isBusy || sendingTarget !== null}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#f8c4d1] bg-[#fff1f4] px-4 text-sm font-semibold text-[#a51c48] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {sendingTarget === "pinterest"
+              ? "Opening…"
+              : "Open Pinterest Create"}
+          </button>
 
           <button
             type="button"
@@ -900,20 +855,11 @@ export function PostDetailClient() {
 
           <button
             type="button"
-            onClick={openRejectDialog}
+            onClick={openDeleteDialog}
             disabled={isBusy}
             className="inline-flex h-10 items-center justify-center rounded-full border border-[#f8c4d1] bg-[#fff1f4] px-4 text-sm font-semibold text-[#a51c48] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busyAction === "reject" ? "Rejecting…" : "Reject"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void handleApprove()}
-            disabled={isBusy}
-            className="inline-flex h-10 items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-surface transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {busyAction === "approve" ? "Approving…" : "Approve"}
+            {busyAction === "delete" ? "Deleting…" : "Delete"}
           </button>
         </div>
       </div>
@@ -1515,26 +1461,23 @@ export function PostDetailClient() {
         </div>
       </dialog>
 
-      {/* Native Modal Dialog: Reject Confirmation */}
+      {/* Native Modal Dialog: Delete Confirmation */}
       <dialog
-        ref={rejectDialogRef}
-        aria-labelledby="reject-dialog-title"
+        ref={deleteDialogRef}
+        aria-labelledby="delete-dialog-title"
         className="m-auto w-full max-w-sm rounded-3xl border border-border bg-surface p-0 text-foreground shadow-2xl"
       >
         <div className="space-y-4 p-6">
           <div className="space-y-1.5">
             <h1
-              id="reject-dialog-title"
+              id="delete-dialog-title"
               className="text-lg font-bold tracking-[-0.02em] text-foreground"
             >
-              Reject this draft?
+              Delete this draft?
             </h1>
             <p className="text-sm text-muted">
-              This will set the shot status to{" "}
-              <span className="font-semibold text-[#a51c48]">
-                failed
-              </span>{" "}
-              and return you to the queue.
+              This will permanently remove the draft and its uploaded assets
+              from storage. This action cannot be undone.
             </p>
           </div>
 
@@ -1550,10 +1493,10 @@ export function PostDetailClient() {
             </form>
             <button
               type="button"
-              onClick={() => void handleRejectConfirm()}
+              onClick={() => void handleDeleteConfirm()}
               className="rounded-full bg-[#e11d48] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#be123c]"
             >
-              Confirm Reject
+              Delete Draft
             </button>
           </div>
         </div>

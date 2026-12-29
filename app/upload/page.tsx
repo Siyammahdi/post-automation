@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -36,6 +36,7 @@ interface UploadItem {
 }
 
 export default function UploadPage() {
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const previewUrlsRef = useRef<Set<string>>(new Set());
 
@@ -47,7 +48,6 @@ export default function UploadPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [createdPostId, setCreatedPostId] = useState<string | null>(null);
 
   useEffect(() => {
     const urls = previewUrlsRef.current;
@@ -61,7 +61,6 @@ export default function UploadPage() {
 
   const addFiles = useCallback((fileList: FileList | File[]) => {
     setError(null);
-    setCreatedPostId(null);
 
     const incoming = Array.from(fileList);
     if (incoming.length === 0) return;
@@ -219,7 +218,6 @@ export default function UploadPage() {
 
     setIsSubmitting(true);
     setError(null);
-    setCreatedPostId(null);
 
     try {
       const formData = new FormData();
@@ -247,7 +245,7 @@ export default function UploadPage() {
       }
 
       handleClearAll();
-      setCreatedPostId(payload.id);
+      router.push(`/posts/${payload.id}`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Upload failed. Please try again."
@@ -532,34 +530,6 @@ export default function UploadPage() {
               !
             </span>
             <span>{error}</span>
-          </div>
-        )}
-
-        {createdPostId && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#a7e8ca] bg-[#edfbf3] px-5 py-4 text-sm text-[#0f6841]"
-          >
-            <div>
-              <p className="font-semibold">Shot draft created successfully.</p>
-              <p className="font-mono text-xs opacity-80">
-                ID: {createdPostId}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/posts/${createdPostId}`}
-                className="inline-flex h-9 items-center rounded-full border border-current/25 bg-surface px-4 text-xs font-semibold text-foreground transition hover:opacity-90"
-              >
-                Open Draft
-              </Link>
-              <Link
-                href="/queue"
-                className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-xs font-semibold text-surface transition hover:opacity-90"
-              >
-                View Gallery
-              </Link>
-            </div>
           </div>
         )}
 

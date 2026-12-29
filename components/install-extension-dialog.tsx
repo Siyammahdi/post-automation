@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 
 // Zip download install, zero choices: the zip lands in Downloads,
@@ -46,7 +47,7 @@ const CHIPS: Record<StepKind, string[]> = {
 
 const TEXT = {
   bn: {
-    title: "Extension install kori, cholo!",
+    title: "Extension install koro",
     back: "Back",
     downloadButton: "Zip download koro",
     downloaded: "Download hoyeche",
@@ -76,6 +77,8 @@ const TEXT = {
       "Techwitpro card er reload icon e click koro.",
     ],
     done: "Done",
+    closeNow: "Bondho koro",
+    autoCloseIn: (sec: number) => `${sec} second e nijei bondho hobe`,
     close: "Pore korbo",
     trouble: "Problem hocche?",
     stepOf: (a: number, b: number) => `Step ${a} / ${b} · ~1 minute`,
@@ -132,7 +135,7 @@ const TEXT = {
         ],
       },
       {
-        title: "Bas, hoye gelo!",
+        title: "Connected",
         short: "Connected",
         purpose: "Install hole ekhanei green dekhabe.",
         status: "Connected howar opekkha",
@@ -155,7 +158,7 @@ const TEXT = {
     ],
   },
   en: {
-    title: "Let's install the extension!",
+    title: "Install the extension",
     back: "Back",
     downloadButton: "Download the zip",
     downloaded: "Downloaded",
@@ -185,6 +188,8 @@ const TEXT = {
       "Click the reload icon on the Techwitpro card.",
     ],
     done: "Done",
+    closeNow: "Close",
+    autoCloseIn: (sec: number) => `Closes automatically in ${sec} seconds`,
     close: "Later",
     trouble: "Having trouble?",
     stepOf: (a: number, b: number) => `Step ${a} / ${b} · ~1 minute`,
@@ -241,7 +246,7 @@ const TEXT = {
         ],
       },
       {
-        title: "That's it!",
+        title: "Connected",
         short: "Connected",
         purpose: "Once installed, this turns green by itself.",
         status: "Waiting to connect",
@@ -361,11 +366,19 @@ function ZipGlyph({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
   );
 }
 
-function SkeletonRows({ y, widths }: { y: number; widths: number[] }) {
+/* Dashboard shot cards behind the Chrome toolbar: image area,
+   title, like the queue page. Real content, no skeleton bars. */
+function ShotCards({ y }: { y: number }) {
   return (
-    <g className="fill-surface-subtle">
-      {widths.map((w, i) => (
-        <rect key={i} x="36" y={y + i * 34} width={w} height="14" rx="7" />
+    <g>
+      {[0, 1, 2].map((i) => (
+        <g key={i} transform={`translate(${36 + i * 104} ${y})`}>
+          <rect width="92" height="69" rx="10" className="fill-surface-subtle stroke-border" />
+          <circle cx="46" cy="30" r="11" className="fill-border" />
+          <path d="M14 62 l22 -20 l16 13 l12 -9 l14 16 Z" className="fill-border-strong/60" />
+          <text x="2" y="88" fontSize="10.5" className="fill-foreground font-medium">Design shot</text>
+          <text x="2" y="102" fontSize="9.5" className="fill-muted">Techwitpro</text>
+        </g>
       ))}
     </g>
   );
@@ -379,8 +392,8 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
       target: { x: 96, y: 150, w: 168, h: 48 },
       node: (
         <ChromeFrame tab="Techwitpro" address="Techwitpro dashboard">
-          <circle cx="180" cy="122" r="26" className="fill-accent-soft" />
-          <path d="M180 108 v24 m0 0 l-9 -9 m9 9 l9 -9 M166 140 h28" className="stroke-accent" strokeWidth="3"
+          <rect x="154" y="96" width="52" height="52" rx="16" className="fill-accent-soft" />
+          <path d="M180 110 v22 m0 0 l-8.5 -8.5 m8.5 8.5 l8.5 -8.5 M167 139 h26" className="stroke-accent-strong" strokeWidth="2.6"
             fill="none" strokeLinecap="round" strokeLinejoin="round" />
           <rect x="96" y="150" width="168" height="48" rx="8" className="fill-surface stroke-border" />
           <ZipGlyph x={112} y={161} s={0.95} />
@@ -397,7 +410,7 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
         target: { x: 300, y: 56, w: 28, h: 28 },
         node: (
           <ChromeFrame tab="Techwitpro" address="Techwitpro dashboard">
-            <SkeletonRows y={116} widths={[240, 190, 216]} />
+            <ShotCards y={104} />
           </ChromeFrame>
         ),
       };
@@ -485,7 +498,6 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
             <text x="52" y="146" fontSize="13" className="fill-foreground font-mono font-medium">chrome://extensions</text>
             <rect x="244" y="118" width="80" height="44" rx="8" className="fill-accent" />
             <text x="284" y="146" textAnchor="middle" fontSize="13.5" className="fill-white font-semibold">Copy</text>
-            <SkeletonRows y={186} widths={[180]} />
           </ChromeFrame>
         ),
       };
@@ -520,8 +532,8 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
             <circle cx="302" cy="122" r="9" className="assist-toggle-knob fill-white" />
           </g>
           <rect x="36" y="152" width="288" height="52" rx="8" className="fill-surface stroke-border" />
-          <rect x="52" y="168" width="120" height="12" rx="6" className="fill-surface-subtle" />
-          <rect x="52" y="186" width="84" height="10" rx="5" className="fill-surface-subtle" />
+          <text x="52" y="176" fontSize="12" className="fill-foreground font-medium">Techwitpro Design Publisher Helper</text>
+          <text x="52" y="193" fontSize="10.5" className="fill-muted">Auto-fills upload forms. Never publishes.</text>
         </ChromeFrame>
       ),
     };
@@ -541,7 +553,8 @@ function sceneFor(kind: StepKind, line: number, cycle: number): Scene {
             <text x="104" y="164" textAnchor="middle" fontSize="13" className="fill-accent-strong font-semibold">Load unpacked</text>
             <rect x="184" y="140" width="140" height="38" rx="8" className="fill-surface stroke-border" />
             <text x="254" y="164" textAnchor="middle" fontSize="12.5" className="fill-muted">Pack extension</text>
-            <rect x="36" y="194" width="288" height="24" rx="8" className="fill-surface-subtle/70" />
+            <rect x="36" y="190" width="288" height="28" rx="8" className="fill-surface stroke-border" />
+            <text x="52" y="208" fontSize="11" className="fill-muted">Techwitpro Design Publisher Helper</text>
           </ChromeFrame>
         ),
       };
@@ -678,6 +691,7 @@ export function InstallExtensionDialog({
   const [copyError, setCopyError] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [justInstalled, setJustInstalled] = useState(false);
+  const [closeInMs, setCloseInMs] = useState<number | null>(null);
   const [demoPaused, setDemoPaused] = useState(false);
   const wasConnectedRef = useRef(connected);
   const pauseTimerRef = useRef<number | undefined>(undefined);
@@ -723,13 +737,57 @@ export function InstallExtensionDialog({
       setJustInstalled(true);
       setDone(Array(6).fill(true));
       setActive(total - 1);
-      const dialog = dialogRef.current;
-      const id = window.setTimeout(() => dialog.close(), 3500);
       wasConnectedRef.current = connected;
-      return () => window.clearTimeout(id);
     }
     wasConnectedRef.current = connected;
   }, [connected, dialogRef, total]);
+
+  // Success stays while she is on the extensions tab. The 5s
+  // countdown runs only while this tab is visible AND focused:
+  // returning starts it, leaving cancels it, returning again
+  // starts a fresh 5s. Close/X/Esc always close immediately.
+  // The reopened update view never gets this timer.
+  useEffect(() => {
+    if (!justInstalled) return;
+    let interval: number | undefined;
+    const stop = () => {
+      window.clearInterval(interval);
+      interval = undefined;
+      setCloseInMs(null);
+    };
+    const start = () => {
+      if (document.visibilityState !== "visible" || !document.hasFocus()) {
+        stop();
+        return;
+      }
+      if (interval !== undefined) return;
+      const end = Date.now() + 5000;
+      setCloseInMs(5000);
+      interval = window.setInterval(() => {
+        const left = end - Date.now();
+        if (left <= 0) {
+          window.clearInterval(interval);
+          interval = undefined;
+          setCloseInMs(0);
+          dialogRef.current?.close();
+        } else {
+          setCloseInMs(left);
+        }
+      }, 100);
+    };
+    const onVisibility = () =>
+      document.visibilityState === "visible" ? start() : stop();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", start);
+    window.addEventListener("blur", stop);
+    start();
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", start);
+      window.removeEventListener("blur", stop);
+      window.clearInterval(interval);
+    };
+  }, [justInstalled, dialogRef]);
 
   // Looped mini-demo on one clock. Multi-line steps advance the
   // highlighted micro-action with a calm hold on the last scene;
@@ -799,6 +857,7 @@ export function InstallExtensionDialog({
     window.clearTimeout(pauseTimerRef.current);
     window.clearTimeout(downloadTimerRef.current);
     setJustInstalled(false);
+    setCloseInMs(null);
     setDone(Array(6).fill(false));
     setActive(0);
     setActiveLine(0);
@@ -827,8 +886,14 @@ export function InstallExtensionDialog({
     }
   };
 
-  const primaryBtn =
-    "inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-accent px-5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-accent-strong active:scale-[0.99]";
+  // Dashboard buttons: pill, text-sm semibold. Pink = publish
+  // action (hover #d93d79), black = main action, soft green =
+  // success state, exactly as the rest of the dashboard.
+  const btnBase =
+    "inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  const primaryBtn = `${btnBase} bg-accent text-white hover:bg-[#d93d79]`;
+  const successBtn = `${btnBase} border border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]`;
+  const blackBtn = `${btnBase} bg-foreground text-surface hover:opacity-90`;
   const arrow = <Icon d="M4 12 h15 m0 0 l-6 -6 m6 6 l-6 6" />;
   const railFill = connected ? 100 : (active / (total - 1)) * 100;
   const statusText = justInstalled
@@ -841,8 +906,8 @@ export function InstallExtensionDialog({
     <ol className="space-y-2">
       {lines.map((line, i) => {
         const isActive = interactive && i === demoLine;
-        const rowClass = `flex w-full items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors duration-200 ${
-          isActive ? "border-accent/50 bg-accent-soft" : "border-border bg-surface"
+        const rowClass = `flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors duration-200 ${
+          isActive ? "border-accent/60 bg-accent-soft" : "border-border bg-surface hover:border-border-strong"
         }`;
         const inner = (
           <>
@@ -853,7 +918,7 @@ export function InstallExtensionDialog({
             </span>
             <span className={`flex-1 text-sm leading-5 ${isActive ? "font-semibold" : "text-muted"}`}>{line}</span>
             {chips?.[i] && (
-              <kbd className={`hidden shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors duration-200 sm:block ${
+              <kbd className={`hidden shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors duration-200 sm:block ${
                 isActive ? "border-accent/30 bg-surface text-accent-strong" : "border-border bg-surface-subtle text-muted"
               }`}>
                 {chips[i]}
@@ -879,13 +944,13 @@ export function InstallExtensionDialog({
   const copyBox = (
     <div>
       <div className="flex items-stretch gap-2">
-        <code className="flex h-11 min-w-0 flex-1 items-center truncate rounded-lg border border-border bg-surface-subtle px-4 font-mono text-sm font-medium">
+        <code className="flex h-11 min-w-0 flex-1 items-center truncate rounded-full border border-border bg-surface-subtle/50 px-5 font-mono text-sm font-medium">
           chrome://extensions
         </code>
         <button
           type="button"
           onClick={handleCopy}
-          className={`${primaryBtn} min-w-32 ${copied ? "bg-emerald-600 hover:bg-emerald-600" : ""}`}
+          className={`min-w-32 ${copied ? successBtn : primaryBtn}`}
         >
           {copied ? (
             <><CheckMark /> {t.copied}</>
@@ -894,12 +959,12 @@ export function InstallExtensionDialog({
           )}
         </button>
       </div>
-      {copyError && <p className="mt-2 text-sm font-medium text-red-600">{t.copyFail}</p>}
+      {copyError && <p className="mt-2 text-sm font-medium text-[#a51c48]">{t.copyFail}</p>}
     </div>
   );
 
   const pathChip = (
-    <p className="inline-flex w-fit items-center gap-2 rounded-lg border border-border bg-surface-subtle px-3.5 py-2 font-mono text-[13px] font-medium">
+    <p className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-surface-subtle px-4 py-1.5 font-mono text-xs font-medium">
       <Icon d="M3 7 a2 2 0 0 1 2 -2 h4 l2 2.5 h8 a2 2 0 0 1 2 2 V17 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 Z" className="h-4 w-4 text-muted" />
       {"Downloads \\ techwitpro-extension"}
     </p>
@@ -909,7 +974,9 @@ export function InstallExtensionDialog({
     if (justInstalled) {
       return (
         <form method="dialog">
-          <button type="submit" className={primaryBtn}>{t.done}</button>
+          <button type="submit" className={blackBtn}>
+            {t.closeNow}
+          </button>
         </form>
       );
     }
@@ -923,7 +990,7 @@ export function InstallExtensionDialog({
             setDownloaded(true);
             setActiveLine(0);
           }}
-          className={`${primaryBtn} ${downloaded ? "bg-emerald-600 hover:bg-emerald-600" : ""}`}
+          className={`${downloaded ? successBtn : primaryBtn}`}
         >
           {downloaded ? <><CheckMark /> {t.downloaded}</> : <><Icon d="M12 4 v11 m0 0 l-4.5 -4.5 M12 15 l4.5 -4.5 M4 20 h16" /> {t.updateButton}</>}
         </a>
@@ -941,7 +1008,7 @@ export function InstallExtensionDialog({
               window.clearTimeout(downloadTimerRef.current);
               downloadTimerRef.current = window.setTimeout(() => complete(active), 900);
             }}
-            className={`${primaryBtn} ${downloaded ? "bg-emerald-600 hover:bg-emerald-600" : ""}`}
+            className={`${downloaded ? successBtn : primaryBtn}`}
           >
             {downloaded ? <><CheckMark /> {t.downloaded}</> : <><Icon d="M12 4 v11 m0 0 l-4.5 -4.5 M12 15 l4.5 -4.5 M4 20 h16" /> {t.downloadButton}</>}
           </a>
@@ -955,7 +1022,7 @@ export function InstallExtensionDialog({
         return <button type="button" onClick={() => complete(active)} className={primaryBtn}>{t.markDone} {arrow}</button>;
       case "connected":
         return (
-          <span className="inline-flex h-11 items-center gap-3 rounded-lg bg-surface-subtle px-5 text-sm font-semibold">
+          <span className="inline-flex h-11 items-center gap-3 rounded-full bg-surface-subtle px-5 text-sm font-semibold">
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-border-strong border-t-accent" aria-hidden="true" />
             {t.waiting}…
           </span>
@@ -969,28 +1036,34 @@ export function InstallExtensionDialog({
       aria-labelledby="install-ext-title"
       onClose={resetOnClose}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="install-dialog nice-scroll m-auto max-h-[94dvh] w-[min(96vw,64rem)] overflow-y-auto rounded-2xl border border-border bg-surface p-0 text-foreground shadow-[0_16px_48px_rgb(13_12_34/0.14)]"
+      className="install-dialog nice-scroll m-auto max-h-[94dvh] w-[min(96vw,64rem)] overflow-y-auto rounded-3xl border border-border bg-surface p-0 text-foreground shadow-[0_24px_64px_rgb(13_12_34/0.16)]"
     >
       <div className="flex max-h-[94dvh] flex-col px-5 py-6 sm:px-8 sm:py-7">
         {/* Header: title, live status, language, close */}
         <header className="flex items-start justify-between gap-4">
-          <div>
-            <h1 id="install-ext-title" className="text-xl font-semibold tracking-[-0.01em]">{t.title}</h1>
-            <p className="mt-1 flex items-center gap-2 text-[13px] text-muted" aria-live="polite">
-              <span className={`h-2 w-2 shrink-0 rounded-full transition-colors duration-300 ${connected ? "bg-emerald-600" : "bg-amber-500"}`} />
-              {statusText}
-            </p>
+          <div className="flex items-center gap-3.5">
+            <Image src="/avatar.svg" alt="" width={40} height={40}
+              className="h-10 w-10 shrink-0 rounded-full ring-1 ring-border" />
+            <div>
+              <h1 id="install-ext-title" className="text-lg font-bold leading-6 tracking-[-0.02em]">{t.title}</h1>
+              <p className="mt-0.5 flex items-center gap-2 text-[13px] text-muted" aria-live="polite">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ${connected ? "bg-[#10b981]" : "bg-amber-500"}`} />
+                {statusText}
+              </p>
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <div className="flex rounded-lg border border-border p-0.5 text-[13px] font-medium">
+            <div className="flex items-center gap-1 rounded-full border border-border bg-surface-subtle p-1 text-[13px] font-medium">
               {(["bn", "en"] as Lang[]).map((l) => (
                 <button
                   key={l}
                   type="button"
                   onClick={() => setLang(l)}
                   aria-pressed={lang === l}
-                  className={`rounded-md px-3 py-1.5 transition-colors duration-200 ${
-                    lang === l ? "bg-foreground text-surface" : "text-muted hover:text-foreground"
+                  className={`rounded-full px-3.5 py-1.5 transition-colors duration-200 ${
+                    lang === l
+                      ? "bg-surface text-foreground shadow-[0_1px_2px_rgb(13_12_34/0.08)]"
+                      : "text-muted hover:text-foreground"
                   }`}
                 >
                   {l === "bn" ? "Bangla" : "English"}
@@ -1001,7 +1074,7 @@ export function InstallExtensionDialog({
               <button
                 type="submit"
                 aria-label={t.close}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted transition-colors duration-200 hover:bg-surface-subtle hover:text-foreground"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-muted transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle hover:text-foreground"
               >
                 <Icon d="M6 6 l12 12 M18 6 L6 18" />
               </button>
@@ -1034,13 +1107,13 @@ export function InstallExtensionDialog({
                         isDone
                           ? "border-accent bg-accent text-white"
                           : isCurrent
-                            ? "border-accent bg-surface text-accent-strong"
+                            ? "border-accent bg-accent-soft text-accent-strong"
                             : "border-border bg-surface text-muted group-hover:border-border-strong"
                       }`}
                     >
                       {isDone ? <CheckMark className="h-3.5 w-3.5" /> : i + 1}
                     </span>
-                    <span className={`hidden text-[11px] font-medium sm:block ${isCurrent ? "text-foreground" : "text-muted"}`}>
+                    <span className={`hidden text-[11px] font-semibold sm:block ${isCurrent ? "text-foreground" : "text-muted"}`}>
                       {label}
                     </span>
                   </button>
@@ -1054,29 +1127,46 @@ export function InstallExtensionDialog({
         <div ref={stageRef} className="mt-6 lg:h-[512px]">
           {justInstalled ? (
             <div className="flex h-full flex-col items-center justify-center py-14 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]">
                 <CheckMark className="h-8 w-8" />
               </div>
-              <p className="mt-5 text-xl font-semibold">{t.connectedTitle}</p>
+              <p className="mt-5 text-[22px] font-bold leading-7 tracking-[-0.02em]">{t.connectedTitle}</p>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">{t.connectedBody}</p>
+              {closeInMs !== null && (
+                <div className="mt-8 flex flex-col items-center gap-2.5" aria-live="polite">
+                  <div className="h-1.5 w-56 overflow-hidden rounded-full bg-border">
+                    <div
+                      className="h-full rounded-full bg-[#10b981] transition-[width] duration-100 ease-linear"
+                      style={{ width: `${(closeInMs / 5000) * 100}%` }}
+                    />
+                  </div>
+                  <p className="text-[13px] text-muted">
+                    {t.autoCloseIn(Math.max(1, Math.ceil(closeInMs / 1000)))}
+                  </p>
+                </div>
+              )}
             </div>
           ) : (
             <div className="grid h-full items-stretch gap-6 lg:grid-cols-[1.02fr_0.98fr] lg:gap-8">
               {/* Left: illustration panel, same size every step */}
-              <section className="flex flex-col rounded-xl border border-border bg-surface-subtle/40 p-4 sm:p-5">
-                <div className="mb-3 flex items-center justify-between text-xs text-muted">
-                  <span className="font-medium">{isUpdate ? t.connectedTitle : step.short}</span>
+              <section className="flex flex-col rounded-3xl border border-border bg-background p-4 sm:p-5">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-medium text-muted">
+                    {isUpdate ? t.connectedTitle : step.short}
+                  </span>
                   {!isUpdate && demoLines.length > 1 && (
-                    <span className="font-mono">{demoLine + 1} / {demoLines.length}</span>
+                    <span className="rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-muted">
+                      {demoLine + 1} / {demoLines.length}
+                    </span>
                   )}
                 </div>
                 <div className="grid flex-1 place-items-center">
                   {isUpdate ? (
                     <div className="flex flex-col items-center text-center">
-                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-600 text-white">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#a7e8ca] bg-[#edfbf3] text-[#0f6841]">
                         <CheckMark className="h-8 w-8" />
                       </div>
-                      <p className="mt-4 text-base font-semibold">{t.connectedTitle}</p>
+                      <p className="mt-4 text-base font-bold tracking-[-0.02em]">{t.connectedTitle}</p>
                       <p className="mt-1 max-w-xs text-sm leading-6 text-muted">{t.connectedBody}</p>
                     </div>
                   ) : (
@@ -1087,10 +1177,10 @@ export function InstallExtensionDialog({
 
               {/* Right: instruction column */}
               <section className="flex min-w-0 flex-col">
-                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-accent-strong">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                   {isUpdate ? "Update" : t.stepOf(active + 1, total)}
                 </p>
-                <h2 className="mt-1.5 text-xl font-semibold leading-7 tracking-[-0.01em]">
+                <h2 className="mt-1.5 text-[22px] font-bold leading-7 tracking-[-0.02em]">
                   {isUpdate ? t.updateTitle : step.title}
                 </h2>
                 <p className="mt-1 text-sm leading-6 text-muted">{isUpdate ? t.updateBody : step.purpose}</p>
@@ -1113,7 +1203,7 @@ export function InstallExtensionDialog({
                   )}
                   {!isUpdate && (kind === "load" || kind === "extract") && pathChip}
                   {!isUpdate && kind === "load" && (
-                    <p className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-800">
+                    <p className="inline-flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
                       <Icon d="M12 4 L21 20 H3 Z M12 10 v4 m0 3 v.5" className="h-4 w-4 shrink-0" />
                       {t.folderWarning}
                     </p>
@@ -1126,13 +1216,13 @@ export function InstallExtensionDialog({
                           {t.pasteSteps.map((s, i) => (
                             <li key={s.key} className="flex items-center gap-2">
                               <div
-                                className={`rounded-lg border px-3.5 py-2.5 text-center transition-[transform,border-color,background-color] duration-200 ${
+                                className={`rounded-2xl border px-3.5 py-2.5 text-center transition-[transform,border-color,background-color] duration-200 ${
                                   demoLine === i + 1
                                     ? "translate-y-px border-accent/50 bg-accent-soft"
                                     : "border-border bg-surface"
                                 }`}
                               >
-                                <kbd className="rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-mono text-xs font-medium">
+                                <kbd className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 font-mono text-xs font-medium">
                                   {s.key}
                                 </kbd>
                                 <p className="mt-1.5 text-xs text-muted">{s.label}</p>
@@ -1160,7 +1250,7 @@ export function InstallExtensionDialog({
                 type="button"
                 onClick={() => goTo(active - 1)}
                 disabled={active === 0}
-                className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-sm font-medium text-muted transition-colors duration-200 hover:bg-surface-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium text-muted transition-colors duration-200 hover:bg-surface-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Icon d="M20 12 H5 m0 0 l6 -6 m-6 6 l6 6" />
                 {t.back}
@@ -1170,7 +1260,7 @@ export function InstallExtensionDialog({
               type="button"
               onClick={() => setHelpOpen((v) => !v)}
               aria-expanded={helpOpen}
-              className="inline-flex h-10 items-center rounded-lg px-3.5 text-sm font-medium text-accent-strong transition-colors duration-200 hover:bg-accent-soft"
+              className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-accent-strong transition-colors duration-200 hover:bg-accent-soft"
             >
               {t.trouble}
             </button>
@@ -1180,7 +1270,7 @@ export function InstallExtensionDialog({
               <form method="dialog">
                 <button
                   type="submit"
-                  className="inline-flex h-11 items-center rounded-lg border border-border px-5 text-sm font-semibold text-muted transition-colors duration-200 hover:bg-surface-subtle hover:text-foreground"
+                  className="inline-flex h-11 items-center rounded-full border border-border bg-surface px-5 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-border-strong hover:bg-surface-subtle"
                 >
                   {t.done}
                 </button>
@@ -1190,7 +1280,7 @@ export function InstallExtensionDialog({
           </div>
 
           {helpOpen && (
-            <div className="assist-pop nice-scroll absolute bottom-[calc(100%+0.75rem)] left-0 z-20 max-h-64 w-[min(90vw,26rem)] space-y-4 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-[0_8px_24px_rgb(13_12_34/0.08)]">
+            <div className="assist-pop nice-scroll absolute bottom-[calc(100%+0.75rem)] left-0 z-20 max-h-64 w-[min(90vw,26rem)] space-y-4 overflow-y-auto rounded-3xl border border-border bg-surface p-5 shadow-[0_16px_40px_rgb(13_12_34/0.12)]">
               {t.faqs.map((faq) => (
                 <div key={faq.q}>
                   <p className="text-sm font-semibold">{faq.q}</p>

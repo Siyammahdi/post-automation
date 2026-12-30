@@ -1,86 +1,137 @@
 import Link from "next/link";
+import { RecentShotsStrip } from "@/components/recent-shots-strip";
+
+const STEPS = [
+  {
+    num: "01",
+    title: "Generate copy",
+    detail: "Dribbble story, bold keywords, tags, and Pinterest SEO.",
+  },
+  {
+    num: "02",
+    title: "Arrange blocks",
+    detail: "Images sit between Greeting, Work Inquiries, and Profiles.",
+  },
+  {
+    num: "03",
+    title: "Fill & publish",
+    detail: "Extension fills the form. You review and click Publish.",
+  },
+] as const;
 
 export default function Home() {
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-10 py-6 sm:py-14">
-      {/* Minimal Focused Header */}
-      <section className="space-y-4">
-        <h1 className="text-4xl font-extrabold tracking-[-0.035em] text-foreground sm:text-5xl">
-          Techwitpro Design Publisher
-        </h1>
-        <p className="max-w-xl text-base leading-relaxed text-muted">
-          Upload design shots, generate Dribbble &amp; Pinterest copy, and
-          prepare approved drafts for publishing.
-        </p>
+    <div className="mx-auto flex max-w-5xl flex-col gap-12 py-6 sm:gap-16 sm:py-14">
+      {/* Hero: restraint, dual-voice typography, one focal action card */}
+      <section className="flex flex-col gap-8">
+        <div className="flex ">
+          <h1 className="studio-rise text-[2.75rem] w-2/3 leading-[1.04] font-bold tracking-[-0.04em] text-foreground sm:text-[3.75rem]">
+            Drop your shot.
+            <span className="mt-1 block font-medium text-muted/75">
+              I&apos;ll handle the{" "}
+              <span className="font-serif text-[1.12em] font-normal italic tracking-[-0.01em] text-accent-strong">
+                rest.
+              </span>
+            </span>
+          </h1>
+
+          {/* Single signature midnight-ink launch card */}
+          <Link
+            href="/upload"
+            className="studio-rise studio-rise-d1 group flex items-center justify-between gap-6 rounded-[1.75rem] bg-foreground px-7 py-7 text-surface transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgb(13_12_34/0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ea4c89] sm:px-9 sm:py-8"
+          >
+            <div className="max-w-lg space-y-1.5">
+              <p className="text-xl font-semibold tracking-[-0.02em] text-surface sm:text-2xl">
+                Upload new shot
+              </p>
+              <p className="text-sm leading-relaxed text-white/65 sm:text-[15px]">
+                Drop images or videos to generate structured Dribbble blocks and
+                Pinterest copy.
+              </p>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface text-foreground transition duration-200 group-hover:scale-105 group-hover:bg-accent group-hover:text-white sm:h-16 sm:w-16"
+            >
+              <svg
+                className="h-5 w-5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 sm:h-6 sm:w-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"
+                />
+              </svg>
+            </span>
+          </Link>
+        </div>
+        {/* Quiet secondary links */}
+        <nav
+          aria-label="Quick links"
+          className="studio-rise studio-rise-d2 flex flex-wrap items-center gap-6 text-sm font-medium text-muted"
+        >
+          <Link
+            href="/queue"
+            className="text-foreground underline decoration-border-strong underline-offset-4 transition hover:decoration-accent"
+          >
+            Shots queue
+          </Link>
+          <a
+            href="https://dribbble.com/uploads/new"
+            target="_blank"
+            rel="noreferrer"
+            className="transition hover:text-foreground"
+          >
+            Dribbble upload &#8599;
+          </a>
+          <a
+            href="https://www.pinterest.com/pin-creation-tool/"
+            target="_blank"
+            rel="noreferrer"
+            className="transition hover:text-foreground"
+          >
+            Pinterest create &#8599;
+          </a>
+        </nav>
       </section>
 
-      {/* Two Primary Workspaces */}
-      <section aria-label="Workspaces" className="grid gap-5 sm:grid-cols-2">
-        <Link href="/upload" className="group block">
-          <article className="flex h-full flex-col rounded-3xl border border-border bg-surface p-7 transition duration-200 group-hover:-translate-y-0.5 group-hover:border-border-strong group-hover:shadow-[0_12px_28px_rgb(13_12_34/0.06)]">
-            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent-strong">
-              <svg
-                aria-hidden="true"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                viewBox="0 0 24 24"
+      {/* Bottom: real drafts + concise 3-step workflow */}
+      <section className="studio-rise studio-rise-d3 grid gap-10 border-t border-border pt-10 md:grid-cols-12 md:gap-12">
+        <div className="md:col-span-7">
+          <RecentShotsStrip />
+        </div>
+
+        <div className="space-y-3 md:col-span-5">
+          <h2 className="text-[15px] font-bold tracking-[-0.015em] text-foreground">
+            How it runs
+          </h2>
+
+          <ol className="divide-y divide-border">
+            {STEPS.map((step) => (
+              <li
+                key={step.num}
+                className="flex items-start gap-4 py-3.5 first:pt-1"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"
-                />
-              </svg>
-            </div>
-
-            <h2 className="text-lg font-bold tracking-[-0.02em] text-foreground">
-              Upload Shot
-            </h2>
-            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
-              Drop images or videos and pick a cover to generate a draft.
-            </p>
-
-            <span className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full bg-foreground px-5 py-2 text-xs font-semibold text-surface transition group-hover:opacity-90">
-              Open Uploader
-              <span aria-hidden="true">&rarr;</span>
-            </span>
-          </article>
-        </Link>
-
-        <Link href="/queue" className="group block">
-          <article className="flex h-full flex-col rounded-3xl border border-border bg-surface p-7 transition duration-200 group-hover:-translate-y-0.5 group-hover:border-border-strong group-hover:shadow-[0_12px_28px_rgb(13_12_34/0.06)]">
-            <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-subtle text-foreground">
-              <svg
-                aria-hidden="true"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.8}
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"
-                />
-              </svg>
-            </div>
-
-            <h2 className="text-lg font-bold tracking-[-0.02em] text-foreground">
-              Shots Queue
-            </h2>
-            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted">
-              Review generated shots, edit blocks, and open Dribbble upload.
-            </p>
-
-            <span className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full border border-border bg-surface px-5 py-2 text-xs font-semibold text-foreground transition group-hover:border-border-strong group-hover:bg-surface-subtle">
-              Open Queue
-              <span aria-hidden="true">&rarr;</span>
-            </span>
-          </article>
-        </Link>
+                <span className="mt-0.5 font-mono text-xs font-medium text-accent-strong">
+                  {step.num}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold tracking-[-0.01em] text-foreground">
+                    {step.title}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                    {step.detail}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
     </div>
   );

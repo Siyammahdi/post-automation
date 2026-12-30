@@ -27,6 +27,7 @@
   --color-accent-soft: var(--accent-soft);
   --font-sans: var(--font-plus-jakarta-sans);
   --font-mono: var(--font-jetbrains-mono);
+  --font-serif: var(--font-instrument-serif);
 }
 
 html,
@@ -279,3 +280,34 @@ dialog::backdrop {
   opacity: 0;
   animation: assistConnectDot 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.42s both;
 }
+
+/* Landing page one-shot entrance choreography */
+.studio-rise {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: studioRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.studio-rise-d1 {
+  animation-delay: 0.05s;
+}
+
+.studio-rise-d2 {
+  animation-delay: 0.1s;
+}
+
+.studio-rise-d3 {
+  animation-delay: 0.15s;
+}
+
+@keyframes studioRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
